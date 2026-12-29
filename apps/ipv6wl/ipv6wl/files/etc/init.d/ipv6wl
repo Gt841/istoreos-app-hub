@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+# ipv6wl - apply IPv6 whitelist rules on boot
+
+START=95
+STOP=10
+
+start() {
+	[ -x /usr/share/ipv6wl/update.sh ] && /usr/share/ipv6wl/update.sh >/dev/null 2>&1
+}
+
+stop() {
+	:
+}
+
+boot() {
+	start
+}

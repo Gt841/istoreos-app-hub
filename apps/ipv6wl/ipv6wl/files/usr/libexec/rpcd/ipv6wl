@@ -1,0 +1,70 @@
+#!/bin/sh
+# rpcd backend for luci-app-ipv6wl
+
+. /usr/share/ipv6wl/lib.sh
+
+case "$1" in
+list)
+	cat <<'EOF'
+{
+	"status": {},
+	"rules": {},
+	"neighbors": {},
+	"logs": {},
+	"token": {},
+	"regen_token": {},
+	"apply": {},
+	"refresh": {},
+	"ai_prompt": { "base": "string" },
+	"settings_save": { "enabled": "string", "api_enabled": "string", "log_days": "string" }
+}
+EOF
+	;;
+call)
+	_args=$(cat 2>/dev/null)
+	case "$2" in
+		status)
+			ipv6wl_status_json
+			;;
+		rules)
+			ipv6wl_rules_json
+			;;
+		neighbors)
+			ipv6wl_neighbors_json
+			;;
+		logs)
+			ipv6wl_logs_json
+			;;
+		token)
+			printf '{"token":"%s"}' "$(ipv6wl_token)"
+			;;
+		regen_token)
+			printf '{"token":"%s"}' "$(ipv6wl_regen_token)"
+			;;
+		apply|refresh)
+			ipv6wl_apply >/dev/null 2>&1
+			ipv6wl_status_json
+			;;
+		ai_prompt)
+			base=$(printf '%s' "$_args" | jsonfilter -e '@.base' 2>/dev/null)
+			[ -n "$base" ] || base="http://$(uci -q get network.lan.ipaddr)"
+			ipv6wl_ai_prompt_json "$base"
+			;;
+		settings_save)
+			en=$(printf '%s' "$_args" | jsonfilter -e '@.enabled' 2>/dev/null)
+			ae=$(printf '%s' "$_args" | jsonfilter -e '@.api_enabled' 2>/dev/null)
+			ld=$(printf '%s' "$_args" | jsonfilter -e '@.log_days' 2>/dev/null)
+			[ -n "$en" ] && uci set "ipv6wl.settings.enabled=$en"
+			[ -n "$ae" ] && uci set "ipv6wl.settings.api_enabled=$ae"
+			case "$ld" in 1|3|7|30) uci set "ipv6wl.settings.log_days=$ld" ;; esac
+			uci commit ipv6wl
+			[ -n "$ld" ] && /usr/share/ipv6wl/logtrim.sh >/dev/null 2>&1
+			[ -n "$en" ] && ipv6wl_apply >/dev/null 2>&1
+			ipv6wl_status_json
+			;;
+		*)
+			printf '{"error":"unknown method"}'
+			;;
+	esac
+	;;
+esac

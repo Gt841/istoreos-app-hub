@@ -1,0 +1,17 @@
+{
+	"luci-app-ipv6wl": {
+		"description": "Grant access to IPv6 whitelist",
+		"read": {
+			"uci": [ "ipv6wl" ],
+			"ubus": {
+				"ipv6wl": [ "status", "rules", "neighbors", "logs", "token", "ai_prompt" ]
+			}
+		},
+		"write": {
+			"uci": [ "ipv6wl" ],
+			"ubus": {
+				"ipv6wl": [ "apply", "refresh", "regen_token", "settings_save" ]
+			}
+		}
+	}
+}

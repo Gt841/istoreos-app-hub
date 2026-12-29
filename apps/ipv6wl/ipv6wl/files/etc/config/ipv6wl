@@ -1,0 +1,4 @@
+config settings 'settings'
+	option enabled '1'
+	option api_enabled '0'
+	option log_days '7'
