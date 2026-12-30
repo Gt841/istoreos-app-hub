@@ -1,0 +1,177 @@
+#!/bin/sh
+# HTTP JSON API for ipv6wl  (uhttpd CGI)
+#   GET  /status | /rules | /neighbors | /settings
+#   POST /rules/save | /rules/delete | /apply | /refresh | /settings | /token/regenerate
+# auth: Authorization: Bearer <token>   (or ?token=<token> / X-API-Token if the web server passes it)
+# body: application/x-www-form-urlencoded (entries=allow|tcp|443,8443;block|tcp|23 515)
+
+. /usr/share/ipv6wl/lib.sh
+
+METHOD="${REQUEST_METHOD:-GET}"
+REQ=$(printf '%s' "${PATH_INFO:-}" | sed 's#//*#/#g; s#/$##')
+if [ -z "$REQ" ] || [ "$REQ" = "/" ]; then
+	REQ=$(printf '%s' "${REQUEST_URI:-}" | sed -e 's/?.*//' -e 's#^.*/cgi-bin/ipv6wl-api##' -e 's#//*#/#g' -e 's#/$##')
+fi
+[ -n "$REQ" ] || REQ=/status
+
+hdrs() {
+	printf 'Content-Type: application/json\r\n'
+	printf 'Access-Control-Allow-Origin: *\r\n'
+	printf 'Access-Control-Allow-Headers: Authorization, X-API-Token, Content-Type\r\n'
+	printf 'Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n'
+	printf 'Cache-Control: no-store\r\n\r\n'
+}
+
+# $1 http code, $2 json body, $3 log note
+respond() {
+	local code="$1" text=""
+	case "$code" in
+		400) text="Bad Request" ;;
+		401) text="Unauthorized" ;;
+		403) text="Forbidden" ;;
+		404) text="Not Found" ;;
+	esac
+	[ "$code" = "200" ] || printf 'Status: %s %s\r\n' "$code" "$text"
+	hdrs
+	printf '%s\n' "$2"
+	ipv6wl_apilog "$METHOD" "$REQ" "$1" "$3"
+	exit 0
+}
+
+ok()   { respond 200 "{\"ok\":true,\"data\":$1}" "$2"; }
+fail() { respond "$1" "{\"ok\":false,\"error\":\"$(jesc "$2")\",\"code\":$1}" "$2"; }
+
+if [ "$METHOD" = "OPTIONS" ]; then
+	hdrs
+	exit 0
+fi
+
+# ---- collect params (query + form body) ----
+P="$IPV6WL_TMP/req.$$"
+: > "$P"
+trap 'rm -f "$P"' EXIT
+
+urldecode() {
+	printf '%b' "$(printf '%s' "$1" | sed -e 's/+/ /g' -e 's/%\([0-9a-fA-F][0-9a-fA-F]\)/\\x\1/g')"
+}
+
+parse_qs() {
+	local kv k v
+	[ -n "$1" ] || return 0
+	printf '%s\n' "$1" | tr '&' '\n' | while IFS='=' read -r k v; do
+		[ -n "$k" ] || continue
+		printf '%s\t%s\n' "$(urldecode "$k")" "$(urldecode "$v")" >> "$P"
+	done
+}
+
+parse_qs "${QUERY_STRING:-}"
+if [ -n "${CONTENT_LENGTH:-}" ] && [ "${CONTENT_LENGTH:-0}" -gt 0 ] 2>/dev/null; then
+	body=$(dd bs=1 count="${CONTENT_LENGTH}" 2>/dev/null)
+	parse_qs "$body"
+fi
+
+pget()    { awk -F'\t' -v k="$1" '$1 == k { print $2; exit }' "$P"; }
+pgetall() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$P"; }
+
+# ---- auth ----
+[ "$(ipv6wl_api_enabled)" = "1" ] || fail 403 "api disabled"
+
+tok_file=$(cat "$IPV6WL_TOKEN_FILE" 2>/dev/null)
+tok_in="${HTTP_X_API_TOKEN:-}"
+[ -n "$tok_in" ] || tok_in="${HTTP_API_TOKEN:-}"
+if [ -z "$tok_in" ]; then
+	auth="${HTTP_AUTHORIZATION:-}"
+	case "$auth" in
+		[Bb]earer\ *) tok_in="${auth#* }" ;;
+	esac
+fi
+[ -n "$tok_in" ] || tok_in=$(pget token)
+if [ -z "$tok_file" ] || [ "$tok_in" != "$tok_file" ]; then
+	fail 401 "unauthorized"
+fi
+
+# ---- routes ----
+case "$METHOD $REQ" in
+	"GET /status")
+		ok "$(ipv6wl_status_json)" ""
+		;;
+
+	"GET /rules")
+		ok "$(ipv6wl_rules_json)" ""
+		;;
+
+	"POST /rules/save")
+		id=$(pget id)
+		name=$(pget name)
+		suffix=$(pget suffix)
+		src=$(pget src)
+		enabled=$(pget enabled)
+		entries=$(pget entries)
+		if [ -z "$entries" ]; then
+			entries=$(pgetall entry | tr '\n' ';')
+		fi
+		[ -n "$enabled" ] || {
+			if [ -n "$id" ]; then enabled=$(uci -q get "ipv6wl.$id.enabled"); fi
+		}
+		[ -n "$enabled" ] || enabled=1
+		errf="$IPV6WL_TMP/err.$$"
+		newid=$(ipv6wl_rule_save "$id" "$name" "$suffix" "$src" "$enabled" "$entries" 2>"$errf")
+		if [ $? -ne 0 ] || [ -z "$newid" ]; then
+			msg=$(cat "$errf" 2>/dev/null); rm -f "$errf"
+			fail 400 "${msg:-save failed}"
+		fi
+		rm -f "$errf"
+		ipv6wl_apply >/dev/null 2>&1
+		ok "{\"id\":\"$newid\"}" "saved $newid"
+		;;
+
+	"POST /rules/delete")
+		id=$(pget id)
+		if [ -z "$id" ]; then fail 400 "missing id"; fi
+		ipv6wl_rule_delete "$id" || fail 404 "rule not found"
+		ipv6wl_apply >/dev/null 2>&1
+		ok "{\"id\":\"$(jesc "$id")\"}" "deleted $id"
+		;;
+
+	"POST /apply")
+		ipv6wl_apply >/dev/null 2>&1
+		ok "$(ipv6wl_status_json)" "apply"
+		;;
+
+	"POST /refresh")
+		ipv6wl_apply >/dev/null 2>&1
+		ok "$(ipv6wl_status_json)" "refresh"
+		;;
+
+
+
+
+	"GET /neighbors")
+		ok "$(ipv6wl_neighbors_json)" ""
+		;;
+
+	"GET /settings")
+		ok "{\"enabled\":$([ "$(ipv6wl_enabled)" = "1" ] && echo true || echo false),\"api_enabled\":$([ "$(ipv6wl_api_enabled)" = "1" ] && echo true || echo false),\"log_days\":$(ipv6wl_log_days)}" ""
+		;;
+
+	"POST /settings")
+		en=$(pget enabled)
+		ae=$(pget api_enabled)
+		ld=$(pget log_days)
+		case "$en" in 1|true|on) uci set ipv6wl.settings.enabled=1 ;; 0|false|off) uci set ipv6wl.settings.enabled=0 ;; esac
+		case "$ae" in 1|true|on) uci set ipv6wl.settings.api_enabled=1 ;; 0|false|off) uci set ipv6wl.settings.api_enabled=0 ;; esac
+		case "$ld" in 1|3|7|30) uci set "ipv6wl.settings.log_days=$ld"; /usr/share/ipv6wl/logtrim.sh >/dev/null 2>&1 ;; esac
+		uci commit ipv6wl
+		ipv6wl_apply >/dev/null 2>&1
+		ok "$(ipv6wl_status_json)" "settings"
+		;;
+
+	"POST /token/regenerate")
+		newtok=$(ipv6wl_regen_token)
+		ok "{\"token\":\"$(jesc "$newtok")\"}" "token regenerated"
+		;;
+
+	*)
+		fail 404 "not found"
+		;;
+esac

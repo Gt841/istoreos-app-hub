@@ -1,0 +1,74 @@
+本文件是「IPv6 白名单」插件的接入对接说明，面向 AI 或开发者：任何程序都可以作为调用方接入本插件的 HTTP JSON 接口。
+不限操作系统、语言或形态：Shell/Python/Go 脚本、桌面或移动 App、其他路由插件、监控告警系统、AI Agent 都能接入，你只需要写调用方。
+
+## 接口信息
+- Base URL: {{BASE}}
+- 认证: 每个请求带请求头  Authorization: Bearer {{TOKEN}}
+- 请求体: application/x-www-form-urlencoded（中文/空格请 URL 编码）；GET 也可以用 query 参数
+- 响应: {"ok":true,"data":...}  或  {"ok":false,"error":"...","code":401}
+- 仅局域网可达；当前前缀 {{PREFIX}}
+
+## 数据模型
+rule:
+  id       string  唯一标识（新建时留空，服务端按 name 生成）
+  name     string  显示名称
+  suffix   string  设备 IPv6 后缀（1~4 组 hex），如 "6666" 或 "a1b2:c3ff:fed4:e5f6"
+  src      string  来源限制，空=任意；或 "2409:8a00:1234::/48"
+  enabled  1 | 0
+  entries  多行端口项，每行一条，"mode|proto|ports"
+      mode  allow=仅放行 | block=禁止 | all=全部端口 | deny=禁止全部
+            同一设备内优先级: deny > block > all > allow
+      proto tcp | udp | tcpudp | icmpv6
+            icmpv6 = 全部 ICMPv6（ping 等），不可定义端口，ports 留空
+            all / deny 忽略 proto，ports 留空
+      ports 如 "443,8443" 或 "23 515" 或 "80/90"（区间，也接受 8000-8010）
+  address  string  只读，服务端返回的当前完整 IPv6（前缀 + 后缀）
+
+## 端点
+GET  /status
+      → {"firewall":"running|stopped","enabled":true,"prefix":"240e:...","updated":1766557123,"api_enabled":true,"log_days":7}
+GET  /rules
+      → {"rules":[{"id":"nas","name":"NAS","suffix":"6666","src":"","enabled":true,
+                    "address":"240e:...::6666","entries":[{"mode":"allow","proto":"tcp","ports":"443 8443"}]}]}
+POST /rules/save
+      form: id（空=新建）, name, suffix, src, enabled, entries
+      entries 示例: allow|tcp|443,8443;block|tcp|23,515
+                   或重复参数 entry=allow|tcp|443,8443&entry=block|tcp|23,515
+      → {"id":"nas"}    校验失败 → 400 {"ok":false,"error":"invalid suffix"}
+POST /rules/delete     form: id
+POST /apply            按当前配置重建防火墙并 reload
+POST /refresh          重新读前缀并更新
+GET  /neighbors        → {"neighbors":[{"name":"NAS","mac":"aa:bb:cc:dd:ee:ff","ip":"240e:...::6666","suffix":"6666","online":true}]}
+GET  /settings         → {"enabled":true,"api_enabled":true,"log_days":7}
+POST /settings         form: enabled / api_enabled / log_days（1|3|7|30）
+POST /token/regenerate → {"token":"ipv6wl_..."}（旧 token 立即失效）
+
+## 拿地址的正确方式（重要）
+- 不要自己从网卡/系统里取 IPv6：同一设备常有多个地址（DHCPv6 地址 + SLAAC/隐私地址，隐私地址会轮换）。
+- 要访问某台设备：先 GET /rules 找到它的规则，直接用规则里的 address 字段（= 防火墙放行的地址），原样复制去访问。
+- 添加规则时：在线设备下拉用 GET /neighbors，每条带 name / comment（中文备注）/ ipv4 / suffix，用 suffix 填规则。
+- 设备后缀短的是 DHCPv6 地址（如 ::13e、::887），稳定；4 组长后缀的多是会变的隐私地址，尽量别用。
+
+## 调用示例
+curl -H "Authorization: Bearer {{TOKEN}}" "{{BASE}}/status"
+curl -H "Authorization: Bearer {{TOKEN}}" -X POST "{{BASE}}/rules/save" \
+  --data-urlencode 'name=NAS' --data-urlencode 'suffix=6666' \
+  --data-urlencode 'entries=allow|tcp|443,8443;block|tcp|23,515'
+
+## 调用端界面要求（示例，可按需裁剪）
+1. 顶部状态条：防火墙状态、当前前缀、最后更新时间（GET /status）
+2. 规则列表（GET /rules）：名称 | 完整地址 | 端口策略摘要 | 状态；行内可编辑 / 删除 / 启停
+3. 「＋ 添加规则」弹窗：
+   - 名称；在线设备下拉（GET /neighbors，选中自动填 suffix 和 name）；
+   - suffix 输入框 + 地址预览（prefix 来自 /status）；
+   - 端口策略可多行：模式下拉（仅放行/禁止/全部端口/禁止全部）、
+     协议下拉（TCP/UDP/TCP+UDP/ICMPv6，选 ICMPv6 时端口锁定为「全部 ICMPv6」不可填，
+     且模式只留仅放行/禁止）、端口输入（提示：如 53, 80, 443 或 80/90）、
+     快速填入预设（Web 80,443 · SSH 22 · RDP 3389 · SMB 445 · 群晖 5000,5001 · RTSP 554 · 端口段 20000/20099）；
+   - 来源限制（可选）；保存时拼成 entries 提交 POST /rules/save
+4. 全局开关：启用 / 关闭 IPv6 白名单（POST /settings）
+5. 「重新应用」「刷新前缀」按钮（POST /apply、POST /refresh）
+6. 错误处理：显示 error 字段；401 提示 token 失效
+7. 设置里保存 Base URL 和 token
+
+请严格按以上接口开发，不要假设其它端点或字段。

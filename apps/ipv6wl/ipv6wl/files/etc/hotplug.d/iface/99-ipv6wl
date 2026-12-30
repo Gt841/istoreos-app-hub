@@ -1,0 +1,21 @@
+#!/bin/sh
+# ipv6wl - refresh whitelist rules when wan/lan comes up or the prefix changes
+# retries a few times: right after PPPoE dial-up the delegated prefix may appear
+# on br-lan a moment later
+
+[ "$ACTION" = "ifup" ] || [ "$ACTION" = "ifupdate" ] || exit 0
+case "$INTERFACE" in
+	wan|wan6|wan_6|pppoe-wan|lan) ;;
+	*) exit 0 ;;
+esac
+
+[ -x /usr/share/ipv6wl/update.sh ] || exit 0
+
+i=0
+while [ "$i" -lt 6 ]; do
+	sleep 3
+	/usr/share/ipv6wl/update.sh
+	[ -n "$(uci -q get ipv6wl.settings.prefix)" ] && break
+	i=$((i + 1))
+done
+exit 0

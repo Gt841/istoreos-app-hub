@@ -1,0 +1,8 @@
+{
+	"admin/ipv6wl": {
+		"title": "🛡️ IPv6 白名单",
+		"order": 15,
+		"action": { "type": "view", "path": "ipv6wl/main" },
+		"depends": { "acl": [ "luci-app-ipv6wl" ] }
+	}
+}
