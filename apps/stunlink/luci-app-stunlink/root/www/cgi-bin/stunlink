@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""LuCI 同源入口。
+
+LuCI 页面通过 iframe 直接加载 /cgi-bin/stunlink/，本脚本把请求原样反代到
+本机 127.0.0.1:<port> 的 Lucky STUN 助手服务，因此无需另外开放端口，
+HTTP / HTTPS 下都能在 LuCI 右侧内容区直接显示服务界面。
+"""
+
+import os
+import re
+import sys
+import json
+import time
+import socket
+import subprocess
+import http.client
+
+# python3-light 缺少 encodings.idna，http.client 传 str 主机名会在 getaddrinfo 处
+# 触发 "unknown encoding: idna"，这里统一降级为 ASCII bytes。
+_RAW_GETADDRINFO = socket.getaddrinfo
+
+
+def _compat_getaddrinfo(host, *args, **kwargs):
+    if isinstance(host, str):
+        host = host.encode("ascii", "ignore") or b"127.0.0.1"
+    return _RAW_GETADDRINFO(host, *args, **kwargs)
+
+
+socket.getaddrinfo = _compat_getaddrinfo
+
+BACKEND_HOST = "127.0.0.1"
+DEFAULT_PORT = 18080
+CONFIG = "/etc/config/stunlink"
+TIMEOUT = 55
+
+HOP_HEADERS = {
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+    "te", "trailers", "transfer-encoding", "content-length", "upgrade",
+    "host", "content-md5",
+}
+
+
+def backend_port():
+    port = DEFAULT_PORT
+    try:
+        with open(CONFIG, "r", encoding="utf-8", errors="ignore") as fh:
+            text = fh.read()
+        block = re.search(r"config\s+stunlink\s+['\"]?main['\"]?(.*?)(?=\nconfig\s|\Z)",
+                          text, re.S)
+        scope = block.group(1) if block else text
+        found = re.search(r"option\s+port\s+['\"]?(\d+)['\"]?", scope)
+        if found:
+            value = int(found.group(1))
+            if 0 < value < 65536:
+                port = value
+    except Exception:
+        pass
+    return port
+
+
+SERVER_PY = "/usr/lib/stunlink/server.py"
+INITD = "/etc/init.d/stunlink"
+RESTART_LOCK = "/tmp/stunlink-cgi-restart"
+
+
+def installed_version():
+    try:
+        with open(SERVER_PY, "r", encoding="utf-8", errors="ignore") as fh:
+            found = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', fh.read())
+        return found.group(1) if found else ""
+    except Exception:
+        return ""
+
+
+def backend_version(port):
+    try:
+        conn = http.client.HTTPConnection(BACKEND_HOST, port, timeout=2)
+        conn.request("GET", "/api/bootstrap")
+        resp = conn.getresponse()
+        data = json.loads(resp.read().decode("utf-8", "ignore") or "{}")
+        conn.close()
+        return str(data.get("version") or "")
+    except Exception:
+        return ""
+
+
+def _recently_restarted():
+    try:
+        return (time.time() - os.path.getmtime(RESTART_LOCK)) < 60
+    except OSError:
+        return False
+
+
+def _mark_restart():
+    try:
+        with open(RESTART_LOCK, "w") as fh:
+            fh.write(str(int(time.time())))
+    except OSError:
+        pass
+
+
+def takeover_initd():
+    """apk-tools 3 对被用户改过的 /etc 文件会写成 .apk-new。
+
+    升级后若 /etc/init.d/stunlink 仍是旧脚本，resetpass / uninstall 这些自定义
+    命令不会被 rc.common 分发，这里在每次请求时接管新脚本，保证升级即生效。
+    """
+    new = INITD + ".apk-new"
+    if not os.path.isfile(new):
+        return
+    try:
+        os.replace(new, INITD)
+        os.chmod(INITD, 0o755)
+    except Exception:
+        pass
+
+
+def ensure_backend(port):
+    """升级后 apk 不执行安装脚本时，旧进程仍在跑旧代码。
+
+    这里对比磁盘上的 APP_VERSION 与后端自报版本，不一致就自动重启一次服务，
+    避免出现“输入密码后又被要求输入密码”“resetpass 不生效”这类旧进程问题。
+    """
+    want = installed_version()
+    got = backend_version(port)
+    if got and (not want or got == want):
+        return
+    if _recently_restarted():
+        return
+    if not os.path.isfile(INITD):
+        return
+    _mark_restart()
+    action = "restart" if got else "start"
+    try:
+        subprocess.run([INITD, action], timeout=25,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        return
+    for _ in range(24):
+        time.sleep(0.25)
+        if backend_version(port) == want:
+            return
+
+
+def emit(status, reason, headers, body):
+    out = sys.stdout.buffer
+    lines = ["Status: %d %s" % (status, reason)]
+    for name, value in headers:
+        lines.append("%s: %s" % (name, value))
+    if not any(name.lower() == "content-length" for name, _ in headers):
+        lines.append("Content-Length: %d" % len(body))
+    head = ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1", "replace")
+    out.write(head)
+    out.write(body)
+    out.flush()
+
+
+def fail(status, reason, message):
+    body = (
+        "<!doctype html><meta charset='utf-8'>"
+        "<div style='font-family:system-ui,-apple-system,Segoe UI,sans-serif;"
+        "padding:32px;line-height:1.9;color:#333'>"
+        "<h3 style='margin:0 0 8px'>Lucky STUN 助手未能加载</h3>"
+        "<div style='color:#666'>%s</div></div>" % message
+    ).encode("utf-8")
+    emit(status, reason, [("Content-Type", "text/html; charset=utf-8"),
+                          ("Cache-Control", "no-store")], body)
+
+
+def main():
+    script_name = (os.environ.get("SCRIPT_NAME") or "/cgi-bin/stunlink").rstrip("/")
+    path_info = os.environ.get("PATH_INFO") or ""
+    if not path_info.startswith("/"):
+        path_info = "/" + path_info
+    query = os.environ.get("QUERY_STRING") or ""
+    target = path_info + (("?" + query) if query else "")
+
+    method = (os.environ.get("REQUEST_METHOD") or "GET").upper()
+
+    length = 0
+    try:
+        length = int(os.environ.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        length = 0
+    body = b""
+    if length > 0:
+        body = sys.stdin.buffer.read(length)
+
+    headers = {}
+    for key, value in os.environ.items():
+        if not key.startswith("HTTP_"):
+            continue
+        name = key[5:].replace("_", "-").title()
+        if name.lower() in HOP_HEADERS:
+            continue
+        headers[name] = value
+    if os.environ.get("CONTENT_TYPE"):
+        headers["Content-Type"] = os.environ["CONTENT_TYPE"]
+    headers["X-Forwarded-Proto"] = "https" if os.environ.get("HTTPS") else "http"
+    headers["X-Forwarded-Prefix"] = script_name
+    # 服务端按 X-Trim-Isadmin 做管理员校验：LuCI 内嵌场景下由 rpcd 会话鉴权，
+    # 这里不再带外部网关注入的头，避免绕过或误判。
+    headers.pop("X-Trim-Isadmin", None)
+    headers["X-StunLink-Embedded"] = "1"
+
+    port = backend_port()
+    takeover_initd()
+    ensure_backend(port)
+    # 服务刚被拉起时监听可能还差几百毫秒，短暂重试 3 次，避免首屏 502
+    last_exc = None
+    resp = None
+    for attempt in range(3):
+        try:
+            conn = http.client.HTTPConnection(BACKEND_HOST, port, timeout=TIMEOUT)
+            conn.request(method, target, body=body if body else None, headers=headers)
+            resp = conn.getresponse()
+            raw = resp.read()
+            status, reason, resp_headers = resp.status, resp.reason, resp.getheaders()
+            conn.close()
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(0.25)
+    if last_exc is not None:
+        fail(502, "Bad Gateway",
+             "无法连接本机服务 127.0.0.1:%d（%s）。请在「服务 → Lucky STUN 助手」中"
+             "确认服务已启动。" % (port, last_exc))
+        return
+
+    out_headers = []
+    for name, value in resp_headers:
+        lower = name.lower()
+        if lower in HOP_HEADERS:
+            continue
+        if lower == "location":
+            for origin in ("http://127.0.0.1:%d" % port, "http://localhost:%d" % port):
+                if value.startswith(origin):
+                    value = script_name + (value[len(origin):] or "/")
+                    break
+            if re.match(r"^/[^/]", value):
+                value = script_name + value
+        elif lower == "set-cookie":
+            value = re.sub(r"(?i)(path=)/", r"\1" + script_name + "/", value)
+        out_headers.append((name, value))
+
+    if not any(name.lower() == "content-type" for name, _ in out_headers):
+        out_headers.append(("Content-Type", "application/octet-stream"))
+
+    emit(status, reason or "OK", out_headers, raw)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        pass
+    except Exception as exc:  # pragma: no cover
+        sys.stderr.write("stunlink cgi error: %s\n" % exc)
+        try:
+            fail(500, "Internal Server Error", "CGI 代理异常：%s" % exc)
+        except Exception:
+            pass

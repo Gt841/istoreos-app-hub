@@ -1,0 +1,5 @@
+
+config stunlink 'main'
+	option enabled '1'
+	option port '18080'
+	option listen '127.0.0.1'

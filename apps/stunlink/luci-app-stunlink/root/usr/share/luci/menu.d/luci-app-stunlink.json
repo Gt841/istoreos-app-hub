@@ -1,0 +1,13 @@
+{
+	"admin/services/stunlink": {
+		"title": "Lucky STUN 助手",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "stunlink/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-stunlink" ]
+		}
+	}
+}

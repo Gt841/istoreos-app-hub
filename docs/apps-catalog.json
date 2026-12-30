@@ -502,11 +502,27 @@
     ],
     "website": "https://github.com/Rabbit-Spec/IconHub-iStoreOS",
     "author": "Rabbit-Spec",
-    "version": "0.0.2",
-    "release": "1",
+    "version": "0.0.3",
+    "release": "20261225",
     "depends": "+luci-app-iconhub +luci-i18n-iconhub-zh-cn",
     "luci_entry": "/cgi-bin/luci/admin/services/iconhub",
     "meta_dir": "apps/iconhub/app-meta-iconhub"
+  },
+  {
+    "id": "ikev2-manager",
+    "title": "IPsec VPN 管理",
+    "description": "通过 LuCI 配置 IKEv2、L2TP/IPsec 和 Cisco XAuth，管理设备证书、吊销和加密备份。",
+    "description_en": "Configure IKEv2, L2TP/IPsec and Cisco XAuth in LuCI. Manage device certificates, revocations and encrypted backups.",
+    "tags": [
+      "networking",
+      "service"
+    ],
+    "website": "https://github.com/lisiimage/openwrt-ipsec-vpn-manager",
+    "author": "lisiimage",
+    "release": "6",
+    "depends": "+luci-app-ikev2-manager",
+    "luci_entry": "/cgi-bin/luci/admin/vpn/ipsec",
+    "meta_dir": "apps/ikev2-manager/app-meta-ikev2-manager"
   },
   {
     "id": "immich",
@@ -1090,8 +1106,8 @@
     ],
     "website": "https://github.com/Rabbit-Spec/Portal-High-Bitrate-iStoreOS",
     "author": "Rabbit-Spec",
-    "version": "0.0.4",
-    "release": "20261224",
+    "version": "0.1.1",
+    "release": "20261225",
     "depends": "+portalbitrate +luci-app-portalbitrate +luci-i18n-portalbitrate-zh-cn",
     "luci_entry": "/cgi-bin/luci/admin/services/portalbitrate",
     "meta_dir": "apps/portalbitrate/app-meta-portalbitrate"
@@ -1124,7 +1140,7 @@
     ],
     "website": "https://github.com/LyricsGod/luci-app-quarkopen",
     "author": "LyricsGod",
-    "version": "1.4.6",
+    "version": "1.4.7",
     "release": "1",
     "depends": "+quarkopen +luci-app-quarkopen",
     "luci_entry": "/cgi-bin/luci/admin/nas/quarkopen",
@@ -1180,6 +1196,23 @@
     "depends": "+luci-app-shadowrt +luci-i18n-shadowrt-zh-cn +docker-deps",
     "luci_entry": "/cgi-bin/luci/admin/services/shadowrt",
     "meta_dir": "apps/shadowrt/app-meta-shadowrt"
+  },
+  {
+    "id": "stunlink",
+    "title": "Lucky STUN 助手",
+    "description": "基于 Lucky 的 STUN 内网穿透助手，一键配置 STUN 规则与动态域名，支持一键远程桌面、省级白名单、配置备份恢复与外网直达链接。",
+    "description_en": "A Lucky-based STUN NAT traversal assistant: one-click STUN and DDNS setup, one-click RDP, province-level whitelist, backup and restore.",
+    "tags": [
+      "network",
+      "service"
+    ],
+    "website": "https://lucky666.cn/",
+    "author": "清蒸牛仔裤",
+    "version": "1.4.30",
+    "release": "1",
+    "depends": "+luci-app-stunlink",
+    "luci_entry": "/cgi-bin/luci/admin/services/stunlink",
+    "meta_dir": "apps/stunlink/app-meta-stunlink"
   },
   {
     "id": "sunpanel",

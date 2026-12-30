@@ -1,0 +1,2876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lucky STUN 助手</title>
+<script>
+(function () {
+  var p = location.pathname;
+  if (p.slice(-1) !== "/" && !/\.[a-z0-9]+$/i.test(p)) {
+    var b = document.createElement("base");
+    b.href = p + "/";
+    document.head.appendChild(b);
+  }
+})();
+</script>
+<link rel="icon" href="logo.png">
+<style>
+  :root{
+    --bg:#f5f7fb;
+    --bg2:#ffffff;
+    --card:#ffffff;
+    --bg-base-start:#f8faff;
+    --bg-base-end:#edf2fa;
+    --bg-solid:#eef3fa;
+    --bg-glow1:rgba(47,107,255,.16);
+    --bg-glow2:rgba(18,183,106,.10);
+    --bg-glow3:rgba(47,107,255,.07);
+    --bg-grid:rgba(47,107,255,.045);
+    --glass-rgb:255,255,255;
+    --glass-alpha:.5;
+    --glass-blur:10px;
+    --bg-blur:0px;
+    --bg-blur-scale:1;
+    --bg-blur-preview:0px;
+    --text:#101828;
+    --muted:#667085;
+    --line:#e6eaf2;
+    --brand:#2f6bff;
+    --brand2:#1f4fd8;
+    --ok:#12b76a;
+    --warn:#f79009;
+    --err:#f04438;
+    --shadow:0 8px 28px rgba(16,24,40,.07);
+    --radius:16px;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0f19;
+      --bg2:#111725;
+      --card:#121a2a;
+      --bg-base-start:#0b0f19;
+      --bg-base-end:#0d1422;
+      --bg-solid:#0b0f19;
+      --bg-glow1:rgba(47,107,255,.20);
+      --bg-glow2:rgba(18,183,106,.09);
+      --bg-glow3:rgba(47,107,255,.10);
+      --bg-grid:rgba(120,155,255,.045);
+      --glass-rgb:18,26,42;
+      --text:#e8eefb;
+      --muted:#8d9ab4;
+      --line:#1e293d;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{height:100%;background:var(--bg)}
+  body{
+    margin:0;min-height:100%;background:transparent;color:var(--text);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    overscroll-behavior-y:none;
+  }
+  /* 固定背景层：Bing 每日壁纸 + 渐变兜底，独立合成层避免滚动位移与重绘撕裂 */
+  .bg-fx{
+    position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+    background:
+      radial-gradient(1200px 760px at 8% -12%, var(--bg-glow1), transparent 62%),
+      radial-gradient(1000px 680px at 108% 2%, var(--bg-glow2), transparent 58%),
+      radial-gradient(900px 700px at 50% 118%, var(--bg-glow3), transparent 60%),
+      linear-gradient(180deg, var(--bg-base-start) 0%, var(--bg-base-end) 100%);
+    background-repeat:no-repeat;
+    background-size:cover;
+    transform:translate3d(0,0,0);
+    backface-visibility:hidden;
+    will-change:transform;
+  }
+  .bg-fx .bg-wallpaper{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;
+    opacity:0;filter:blur(var(--bg-blur));transform:scale(var(--bg-blur-scale));transform-origin:center;
+    transition:opacity .7s ease,filter .18s ease,transform .18s ease;
+    will-change:filter,transform;
+  }
+  .bg-fx .bg-wallpaper.loaded{opacity:1}
+  /* 壁纸开启时降低遮罩，让壁纸与毛玻璃效果可见 */
+  .bg-fx.wallpaper-on::before{
+    background:linear-gradient(180deg,rgba(245,247,251,.34) 0%,rgba(245,247,251,.52) 58%,rgba(245,247,251,.66) 100%);
+  }
+  .bg-fx.wallpaper-on::after{opacity:.55}
+  /* 壁纸关闭：纯色背景 */
+  .bg-fx.no-wallpaper{background:var(--bg-solid)}
+  .bg-fx.no-wallpaper .bg-wallpaper,
+  .bg-fx.no-wallpaper::before,
+  .bg-fx.no-wallpaper::after{display:none}
+  .bg-fx::before{
+    content:"";position:absolute;inset:0;z-index:1;
+    background:linear-gradient(180deg,rgba(245,247,251,.58) 0%,rgba(245,247,251,.78) 58%,rgba(245,247,251,.9) 100%);
+  }
+  .bg-fx::after{
+    content:"";position:absolute;inset:0;z-index:2;
+    background-image:
+      linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(circle at 50% 18%, rgba(0,0,0,.75), transparent 72%);
+    mask-image:radial-gradient(circle at 50% 18%, rgba(0,0,0,.75), transparent 72%);
+  }
+  @media (prefers-color-scheme: dark){
+    .bg-fx::before{
+      background:linear-gradient(180deg,rgba(8,12,20,.58) 0%,rgba(8,12,20,.76) 58%,rgba(8,12,20,.9) 100%);
+    }
+    .bg-fx.wallpaper-on::before{
+      background:linear-gradient(180deg,rgba(8,12,20,.34) 0%,rgba(8,12,20,.54) 58%,rgba(8,12,20,.68) 100%);
+    }
+  }
+  button{font:inherit;cursor:pointer}
+  input,select{font:inherit}
+  .hidden{display:none!important}
+
+  /* ---------- 锁屏 / 初始化 ---------- */
+  .gate{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .gate-card{
+    width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);
+    border-radius:22px;padding:34px 28px 28px;box-shadow:var(--shadow);text-align:center;
+  }
+  .gate-logo{
+    width:84px;height:84px;border-radius:24px;margin:0 auto 18px;display:block;
+    box-shadow:0 10px 24px rgba(47,107,255,.22);
+  }
+  .gate h1{font-size:20px;margin:0 0 6px;letter-spacing:.2px}
+  .gate p.sub{margin:0 0 22px;color:var(--muted);font-size:13.5px;line-height:1.7}
+  .field{margin-bottom:14px;text-align:left}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-weight:500}
+  .field .hint{display:block;margin-top:6px;font-size:11.5px;line-height:1.5;color:var(--muted);opacity:.85}
+  .input{
+    width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--bg2);color:var(--text);outline:none;transition:.15s;
+  }
+  .input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(47,107,255,.15)}
+  .input::placeholder{color:var(--muted);opacity:.7}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    padding:11px 18px;border-radius:12px;border:1px solid transparent;
+    background:var(--brand);color:#fff;font-weight:600;font-size:14.5px;transition:.16s;
+  }
+  .btn:hover{background:var(--brand2)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.block{width:100%;margin-top:6px;padding:12px}
+  .btn.ghost{background:transparent;border-color:var(--line);color:var(--text)}
+  .btn.ghost:hover{background:var(--bg2)}
+  .btn.small{padding:7px 11px;font-size:13px;border-radius:9px}
+  .btn.danger{background:transparent;border-color:rgba(240,68,56,.45);color:var(--err)}
+  .tip{font-size:12.5px;color:var(--muted);margin-top:14px;line-height:1.7}
+  .gate .tip code{font-size:11.5px;background:var(--bg2);padding:1px 5px;border-radius:4px;word-break:break-all}
+  .err-msg{color:var(--err);font-size:13px;min-height:20px;margin-top:4px}
+
+  /* ---------- 主界面 ---------- */
+  .app{max-width:1080px;margin:0 auto;padding:22px 20px 60px}
+  .app-footer{
+    display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;
+    margin-top:30px;padding:18px 4px 4px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:12px;line-height:1.6;text-align:center;
+  }
+  .app-footer a{color:var(--brand);font-weight:500;text-decoration:none}
+  .app-footer a:hover{text-decoration:underline}
+  .app-footer .sep{opacity:.45}
+  .topbar{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  .topbar .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .topbar img{width:44px;height:44px;border-radius:13px;box-shadow:0 6px 16px rgba(47,107,255,.2)}
+  .topbar h1{font-size:17px;margin:0;line-height:1.3}
+  .topbar .meta{font-size:12.5px;color:var(--muted)}
+  .spacer{flex:1}
+  .icon-btn{
+    width:38px;height:38px;border-radius:11px;border:1px solid var(--line);background:var(--card);
+    color:var(--text);display:inline-flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .icon-btn:hover{background:var(--bg2);border-color:var(--brand)}
+  .icon-btn svg{width:18px;height:18px}
+  .toplink{
+    height:38px;padding:0 13px;border-radius:11px;border:1px solid var(--line);
+    background:rgba(var(--glass-rgb),var(--glass-alpha));color:var(--text);
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    transition:.15s;
+  }
+  button.toplink{font-family:inherit;cursor:pointer;line-height:1}
+  .toplink:hover{border-color:var(--brand);color:var(--brand)}
+  .toplink svg{width:16px;height:16px;flex:0 0 auto}
+
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .stat{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px;box-shadow:var(--shadow);
+  }
+  .stat .k{font-size:12px;color:var(--muted);margin-bottom:3px}
+  .stat .v{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:7px;word-break:break-all}
+
+  .toolbar{display:flex;align-items:center;gap:10px;margin:6px 0 14px;flex-wrap:wrap}
+  .toolbar .hint{font-size:12.5px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(18,183,106,.16)}
+  .dot.warn{background:var(--warn);box-shadow:0 0 0 3px rgba(247,144,9,.16)}
+  .dot.err{background:var(--err);box-shadow:0 0 0 3px rgba(240,68,56,.16)}
+  .dot.idle{background:var(--muted);opacity:.6}
+
+  .alert{
+    padding:12px 16px;border-radius:12px;font-size:13.5px;margin-bottom:14px;display:flex;gap:10px;align-items:flex-start;
+    border:1px solid rgba(240,68,56,.3);background:rgba(240,68,56,.08);color:var(--err);
+  }
+  .alert.info{border-color:rgba(47,107,255,.3);background:rgba(47,107,255,.08);color:var(--brand)}
+  .alert.ok{border-color:rgba(18,183,106,.3);background:rgba(18,183,106,.08);color:var(--ok)}
+
+  .badge{
+    font-size:11.5px;padding:2.5px 9px;border-radius:999px;border:1px solid var(--line);
+    color:var(--muted);background:var(--bg2);letter-spacing:.3px;
+  }
+  .badge.on{color:var(--ok);border-color:rgba(18,183,106,.35);background:rgba(18,183,106,.08)}
+  .badge.off{color:var(--muted)}
+
+  /* ---------- Web 服务站点 ---------- */
+  .section-title{
+    display:flex;align-items:center;gap:8px;margin:22px 2px 12px;font-size:13px;color:var(--muted);
+    font-weight:600;letter-spacing:.4px;line-height:1.4;
+  }
+  .section-title::after{content:"";flex:1;height:1px;background:var(--line)}
+  .section-title.sites-title{
+    font-size:18px;font-weight:700;color:var(--text);letter-spacing:.2px;
+    margin-top:26px;margin-bottom:12px;
+  }
+  .section-title.script-title{
+    font-size:15.5px;font-weight:700;color:var(--text);letter-spacing:.3px;
+    margin:22px 2px 10px;
+  }
+  .section-title.sites-title::before,.section-title.script-title::before{
+    content:"";flex:0 0 auto;width:4px;height:1.05em;border-radius:999px;
+    background:linear-gradient(180deg,var(--brand),#7aa2ff);
+  }
+  .script-fold{
+    margin:22px 0 12px;border:2px solid rgba(47,107,255,.42);border-radius:14px;
+    background:linear-gradient(135deg,rgba(47,107,255,.12),rgba(47,107,255,.02) 58%),var(--card);
+    box-shadow:0 0 0 3px rgba(47,107,255,.07),0 6px 22px rgba(47,107,255,.12);
+    overflow:hidden;transition:border-color .18s,box-shadow .18s;
+  }
+  .script-fold.open{
+    border-color:var(--brand);
+    box-shadow:0 0 0 3px rgba(47,107,255,.1),0 8px 26px rgba(47,107,255,.18);
+  }
+  .script-toggle{
+    display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:13px 14px;
+    background:rgba(47,107,255,.055);border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;
+    border-radius:0;transition:background .15s;
+  }
+  .script-toggle:hover{background:rgba(47,107,255,.11)}
+  .script-fold.open .script-toggle{border-bottom:1px solid rgba(47,107,255,.22)}
+  .script-toggle:focus-visible{outline:2px solid rgba(47,107,255,.55);outline-offset:-3px}
+  .script-toggle .section-title{flex:1;min-width:0;margin:0}
+  .script-chev{
+    flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;
+    border:1px solid rgba(47,107,255,.35);border-radius:999px;background:var(--card);
+    font-size:12.5px;font-weight:600;color:var(--brand);letter-spacing:.2px;
+    box-shadow:0 1px 2px rgba(20,40,80,.06);transition:color .15s,background .15s,border-color .15s;
+  }
+  .script-toggle:hover .script-chev{color:#fff;background:var(--brand);border-color:var(--brand)}
+  .script-panel{padding:10px 12px 12px}
+  .script-chev::after{
+    content:"";width:6px;height:6px;margin-top:-3px;
+    border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+    transform:rotate(45deg);transition:transform .2s,margin .2s;
+  }
+  .script-toggle:hover .script-chev{color:var(--brand)}
+  .script-fold.open .script-chev::after{transform:rotate(225deg);margin-top:3px}
+  .script-panel[hidden]{display:none}
+  .section-bar{display:flex;align-items:center;gap:10px}
+  .section-bar .section-title{margin:22px 2px 12px;flex:1}
+  .section-bar .section-title.sites-title{margin:26px 2px 12px}
+  .section-bar .eye-btn{flex:0 0 auto;margin-top:8px;display:inline-flex;align-items:center;gap:5px}
+  .section-bar .eye-btn svg{width:15px;height:15px}
+  .ddns-src{
+    display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;
+    font-size:12.5px;color:var(--muted);margin:0 2px 12px;
+  }
+  .ddns-src code{
+    font-family:var(--mono);font-size:12px;color:var(--text);
+    background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:2px 7px;
+  }
+  .site-group{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:10px 14px 4px;margin-bottom:10px;
+  }
+  .site-group-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+  .site-group-head .name{font-weight:650;font-size:14.5px}
+  .site-group-head .spacer{flex:1}
+  .site{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:8px 0;border-top:1px dashed var(--line);
+  }
+  .site:first-of-type{border-top:none}
+  .site .sname{font-size:13.5px;font-weight:600;white-space:nowrap}
+  .site .spacer{flex:1;min-width:8px}
+  .site .surl{
+    font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--text);
+    text-decoration:none;word-break:break-all;
+  }
+  .site .surl:hover{color:var(--brand);text-decoration:underline}
+  .site .surl.masked{letter-spacing:.5px}
+  .site .surl:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+  .site .swait{font-size:12.5px;color:var(--muted)}
+  .drag-handle{
+    display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+    border-radius:7px;color:var(--muted);cursor:grab;user-select:none;flex:0 0 auto;
+    font-size:14px;line-height:1;letter-spacing:-1px;
+  }
+  .drag-handle:hover{background:var(--bg2);color:var(--text)}
+  .drag-handle:active{cursor:grabbing}
+  .site.dragging{opacity:.45}
+  .site-group.dragging{opacity:.55;outline:1px dashed var(--brand)}
+  .sort-tip{
+    display:flex;flex-direction:column;gap:2px;margin:0 2px 12px;padding:9px 12px;
+    background:rgba(47,107,255,.045);border:1px dashed rgba(47,107,255,.2);
+    border-radius:10px;font-size:12px;color:var(--muted);line-height:1.55;
+  }
+  .sort-tip-sub{color:var(--brand);font-weight:600}
+  .site-empty{
+    background:var(--bg2);border:1px dashed var(--line);border-radius:12px;
+    padding:9px 13px;font-size:12.5px;color:var(--muted);
+  }
+  .empty{
+    text-align:center;padding:54px 20px;color:var(--muted);background:var(--card);
+    border:1px solid var(--line);border-radius:var(--radius);
+  }
+  .empty .big{font-size:15px;color:var(--text);font-weight:600;margin-bottom:6px}
+
+  /* ---------- 设置抽屉 ---------- */
+  .drawer-mask{
+    position:fixed;inset:0;background:rgba(8,12,20,.5);backdrop-filter:blur(2px);
+    opacity:0;pointer-events:none;transition:.22s;z-index:40;
+  }
+  .drawer-mask.open{opacity:1;pointer-events:auto}
+  .drawer{
+    position:fixed;left:50%;top:50%;width:min(560px,calc(100% - 32px));max-height:min(86vh,780px);
+    background:var(--bg);border:1px solid var(--line);border-radius:16px;z-index:50;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+    transform:translate(-50%,-46%) scale(.98);opacity:0;pointer-events:none;
+    transition:transform .24s cubic-bezier(.3,.8,.3,1),opacity .2s ease;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .drawer.open{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+  .drawer-head{
+    padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;
+    background:var(--card);
+  }
+  .drawer-head h2{font-size:16px;margin:0}
+  .drawer-body{overflow-y:auto;padding:18px 20px 40px;flex:1}
+  .group{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 6px;margin-bottom:14px}
+  .refresh-note{margin:0 0 12px;padding:9px 11px;border-radius:9px;background:rgba(47,107,255,.05);border:1px dashed rgba(47,107,255,.2);font-size:12.5px;color:var(--muted);line-height:1.6}
+  .group h3{font-size:13px;margin:0 0 13px;color:var(--muted);font-weight:600;letter-spacing:.4px;text-transform:uppercase}
+  .row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .row.switchrow{justify-content:space-between;margin-bottom:14px}
+  .switchrow .txt{font-size:13.5px}
+  .switchrow .txt small{display:block;color:var(--muted);font-size:12px}
+  .switch{position:relative;width:44px;height:25px;flex:0 0 auto}
+  .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .switch span{
+    position:absolute;inset:0;border-radius:999px;background:var(--line);transition:.2s;
+  }
+  .switch span::after{
+    content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;
+    background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25);
+  }
+  .switch input:checked + span{background:var(--brand)}
+  .switch input:checked + span::after{transform:translateX(19px)}
+  .drawer-foot{
+    padding:14px 20px;border-top:1px solid var(--line);background:var(--card);display:flex;gap:10px;
+  }
+  .drawer-foot .btn{flex:1}
+
+  /* ---------- 一键配置 ---------- */
+  .oneclick{
+    position:relative;display:flex;align-items:center;gap:16px;margin:0 0 8px;padding:16px 18px;
+    background:linear-gradient(135deg,rgba(47,107,255,.075),rgba(47,107,255,0) 58%),var(--card);
+    border:1px solid rgba(47,107,255,.22);border-radius:var(--radius);box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .oneclick::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:linear-gradient(180deg,var(--brand),rgba(47,107,255,.15));
+  }
+  .oneclick .oc-text{flex:1;min-width:0}
+  .oneclick .oc-text b{display:block;font-size:15.5px;margin-bottom:4px;letter-spacing:.2px}
+  .oneclick .oc-text span{font-size:12.5px;color:var(--muted);line-height:1.6;display:block}
+  .oneclick .oc-btn{flex:0 0 auto;padding-left:22px;padding-right:22px}
+  .script-more{
+    margin:0 2px 2px;padding:9px 12px;border-radius:10px;
+    background:rgba(47,107,255,.05);color:var(--muted);font-size:12.5px;
+    line-height:1.55;text-align:center;letter-spacing:.2px;
+  }
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(8,12,20,.55);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;padding:20px;z-index:70;
+  }
+  .modal-mask.open{display:flex}
+  .modal{
+    width:min(560px,100%);max-height:86vh;background:var(--bg);border:1px solid var(--line);
+    border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;
+  }
+  .modal-head{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+  .modal-head h2{font-size:16px;margin:0}
+  .modal-body{padding:16px 20px;overflow-y:auto;flex:1;font-size:13.5px;line-height:1.65}
+  .modal-foot{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
+  .modal-foot .btn{min-width:96px}
+  .oc-list{margin:8px 0 0;padding-left:20px}
+  .oc-list li{margin:4px 0}
+  .oc-step{margin-bottom:12px}
+  .oc-step .oc-h{font-weight:600;font-size:13.5px;margin-bottom:4px}
+  .oc-step .oc-h.ok{color:#067647}
+  .oc-step .oc-h.fail{color:#b42318}
+  .oc-step ul{margin:2px 0 0;padding-left:18px;color:var(--muted)}
+  .oc-step ul li{margin:2px 0;font-size:12.5px}
+  .oc-step ul li.fail{color:#b42318}
+  .oc-note{background:var(--bg2);border:1px dashed var(--line);border-radius:10px;padding:9px 12px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .oc-lan{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg2)}
+  .oc-lan-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+  .oc-lan-head .oc-check{font-weight:600}
+  .oc-lan-count{font-size:12px;color:var(--muted)}
+  .oc-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-size:13px}
+  .oc-check input{margin:2px 0 0;width:16px;height:16px;flex:none;accent-color:#2563eb}
+  .oc-check span{display:flex;flex-direction:column;gap:1px;line-height:1.45}
+  .oc-check small{color:var(--muted);font-size:11.5px;font-weight:400}
+  .oc-lan-list{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:190px;overflow:auto}
+  .oc-lan-net{padding:5px 6px;border-radius:8px}
+  .oc-lan-net:hover{background:rgba(37,99,235,.07)}
+  .oc-lan-empty{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--bg2);border:1px dashed var(--line);font-size:12.5px;color:var(--muted)}
+  .wl-backup-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .wl-backup-item{
+    display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--line);
+    border-radius:10px;background:var(--bg2);cursor:pointer;transition:.15s;
+  }
+  .wl-backup-item:hover{border-color:rgba(47,107,255,.45)}
+  .wl-backup-item input{width:16px;height:16px;accent-color:var(--brand);flex:0 0 auto;margin:0}
+  .wl-backup-item b{font-size:13.5px;font-weight:600;letter-spacing:.2px}
+  .wl-backup-item small{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:400}
+
+  /* 设置里的配置备份列表 */
+  .bk-list{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+  .bk-row{
+    display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid rgba(16,24,40,.14);
+    border-radius:9px;background:var(--bg2);box-shadow:0 1px 3px rgba(16,24,40,.06);
+    transition:border-color .15s ease,box-shadow .15s ease;
+  }
+  .bk-row:hover{border-color:rgba(47,107,255,.42);box-shadow:0 2px 6px rgba(47,107,255,.10)}
+  .bk-row .bk-main{flex:1 1 auto;min-width:0}
+  .bk-row b{font-size:12.5px;font-weight:600;letter-spacing:.2px;line-height:1.35}
+  .bk-row small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px;line-height:1.4}
+  .bk-row .bk-tools{display:flex;gap:5px;flex:0 0 auto}
+  .bk-row .bk-tools .btn.small{padding:3px 9px;font-size:11.5px;line-height:1.5;border-radius:7px}
+  .bk-row.initial{
+    padding:11px 13px;border-radius:11px;gap:10px;
+    border-color:rgba(47,107,255,.42);background:rgba(47,107,255,.06);
+    box-shadow:0 2px 8px rgba(47,107,255,.08);
+  }
+  .bk-row.initial b{font-size:13.5px}
+  .bk-row.initial small{font-size:12px;margin-top:2px}
+  .bk-row.initial .bk-tools .btn.small{padding:4px 10px;font-size:12px}
+  .bk-sep{display:flex;align-items:center;gap:10px;margin:12px 0 4px;color:var(--muted);font-size:12px}
+  .bk-sep:before,.bk-sep:after{content:"";height:1px;background:var(--line);flex:1 1 auto}
+  .bk-empty{padding:12px 13px;border:1px dashed var(--line);border-radius:10px;background:var(--bg2);color:var(--muted);font-size:12.5px}
+  /* 首次下载备份安全提示 */
+  .modal.narrow{width:min(420px,100%)}
+  .bk-tip-main{
+    padding:11px 13px;border-radius:10px;border:1px solid rgba(217,45,32,.28);
+    background:rgba(217,45,32,.07);color:#b42318;font-size:13px;font-weight:600;line-height:1.6;
+  }
+  .bk-tip-sub{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.7}
+
+  /* 卸载选择 */
+  .uninstall-choice{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .uninstall-opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--bg2);cursor:pointer;transition:.15s}
+  .uninstall-opt:hover{border-color:rgba(47,107,255,.45)}
+  .uninstall-opt.on{border-color:rgba(217,45,32,.5);background:rgba(217,45,32,.06)}
+  .uninstall-opt input{width:16px;height:16px;margin:3px 0 0;accent-color:#d92d20;flex:0 0 auto}
+  .uninstall-opt b{display:block;font-size:13.5px;margin-bottom:3px}
+  .uninstall-opt small{display:block;color:var(--muted);font-size:12px;line-height:1.6}
+  .uninstall-warn{margin-top:12px;padding:9px 12px;border-radius:10px;background:rgba(217,45,32,.07);border:1px dashed rgba(217,45,32,.35);color:#b42318;font-size:12.5px;line-height:1.6}
+
+  /* 提示条 */
+  .toast-wrap{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{
+    background:#101828;color:#fff;padding:10px 18px;border-radius:11px;font-size:13.5px;
+    box-shadow:0 10px 30px rgba(0,0,0,.28);opacity:0;transform:translateY(8px);transition:.22s;
+    max-width:86vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:none}
+  .toast.err{background:#b42318}
+  .toast.ok{background:#067647}
+
+  /* ---------- 毛玻璃外观 ---------- */
+  .gate-card,.stat,.site-group,.group,.drawer,.drawer-head,.drawer-foot,.modal,.icon-btn{
+    background:rgba(var(--glass-rgb),var(--glass-alpha));
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+  }
+  .oneclick{
+    background:
+      linear-gradient(135deg,rgba(47,107,255,.075),rgba(47,107,255,0) 58%),
+      rgba(var(--glass-rgb),var(--glass-alpha));
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+  }
+  .script-more{
+    background:rgba(var(--glass-rgb),calc(var(--glass-alpha) * .72));
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(130%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(130%);
+  }
+  .glass-preview{
+    position:relative;height:96px;border-radius:12px;overflow:hidden;border:1px solid var(--line);
+    background:var(--bg-solid);margin:2px 0 14px;
+  }
+  .glass-preview .gp-img{
+    position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .45s ease;
+    filter:blur(var(--bg-blur-preview));transform:scale(1.16);
+  }
+  .glass-preview.has-wallpaper .gp-img{opacity:1}
+  .glass-preview .gp-tint{position:absolute;inset:0;background:rgba(0,0,0,.08)}
+  .glass-preview .gp-card{
+    position:absolute;left:14px;right:14px;top:19px;bottom:19px;border-radius:10px;
+    border:1px solid rgba(var(--glass-rgb),.42);
+    background:rgba(var(--glass-rgb),var(--glass-alpha));
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(135%);
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:600;color:var(--text);letter-spacing:.3px;
+    box-shadow:0 6px 18px rgba(16,24,40,.08);
+  }
+  input[type="range"]{
+    width:100%;height:28px;margin:2px 0 0;accent-color:var(--brand);cursor:pointer;
+  }
+  input[type="range"]:disabled{opacity:.45;cursor:not-allowed}
+  .range-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .range-head b{color:var(--brand);font-size:12.5px;font-variant-numeric:tabular-nums}
+
+  .spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:560px){
+    .app{padding:16px 14px 50px}
+    .topbar{gap:8px;flex-wrap:wrap;row-gap:10px;justify-content:flex-end}
+    .topbar .brand{flex:1 1 100%}
+    .topbar .spacer{display:none}
+    .topbar img{width:38px;height:38px;border-radius:11px}
+    .topbar h1{font-size:15.5px}
+    .icon-btn{width:36px;height:36px;border-radius:10px}
+    .toplink{width:36px;height:36px;padding:0;border-radius:10px}
+    .toplink span{display:none}
+    .section-title.sites-title{font-size:16.5px}
+    .oneclick{flex-direction:column;align-items:stretch;gap:12px;padding:15px 16px}
+    .oneclick .oc-btn{width:100%;padding-left:16px;padding-right:16px}
+    .script-more{font-size:12px}
+    .app-footer{font-size:11.5px;gap:6px}
+  }
+  @media (max-width:380px){
+    .topbar h1{display:none}
+  }
+
+  /* 一键远程桌面 */
+  .rdp-group{position:relative;margin:0 0 8px}
+  .rdp-group>.oneclick{margin:0}
+  .rdp-group.open>.oneclick{
+    border-bottom-left-radius:0;border-bottom-right-radius:0;
+    border-bottom-color:rgba(47,107,255,.14);box-shadow:none;
+  }
+  .rdp-sub{
+    position:relative;margin-top:-1px;padding:13px 18px 15px 22px;
+    border:1px solid rgba(47,107,255,.22);border-top:1px dashed rgba(47,107,255,.28);
+    border-radius:0 0 var(--radius) var(--radius);
+    background:
+      linear-gradient(180deg,rgba(47,107,255,.055),rgba(47,107,255,0) 74%),
+      rgba(var(--glass-rgb),calc(var(--glass-alpha) * .55));
+    -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(132%);
+    backdrop-filter:blur(var(--glass-blur)) saturate(132%);
+    box-shadow:var(--shadow);overflow:hidden;
+    animation:rdpSpread .2s ease-out;
+  }
+  #rdpList{display:block}
+  #rdpList .rdp-sub{margin-top:0;border-radius:0;box-shadow:none;animation:none;border-top:1px dashed rgba(47,107,255,.26)}
+  #rdpList .rdp-sub:last-child{
+    border-bottom-left-radius:var(--radius);border-bottom-right-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+  #rdpList:empty{display:none}
+  .rdp-sub::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:linear-gradient(180deg,rgba(47,107,255,.62),rgba(47,107,255,.10));
+  }
+  @keyframes rdpSpread{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .rdp-row{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;letter-spacing:.2px}
+  .rdp-dot{width:9px;height:9px;border-radius:50%;background:#b6bfcf;flex:0 0 auto}
+  .rdp-dot.on{background:var(--ok);animation:rdpPulse 1.8s ease-out infinite}
+  @keyframes rdpPulse{0%{box-shadow:0 0 0 0 rgba(18,183,106,.55)}70%{box-shadow:0 0 0 9px rgba(18,183,106,0)}100%{box-shadow:0 0 0 0 rgba(18,183,106,0)}}
+  .rdp-tag{font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;background:rgba(102,112,133,.14);color:var(--muted);letter-spacing:0}
+  .rdp-tag.on{background:rgba(18,183,106,.15);color:var(--ok)}
+  .rdp-row .rdp-switch{margin-left:auto;flex:0 0 auto}
+  .rdp-row .rdp-del{flex:0 0 auto;padding:6px 10px;font-size:12.5px;border-radius:8px}
+  @media (max-width:420px){
+    .rdp-row{gap:6px;font-size:14px}
+    .rdp-row .rdp-switch,.rdp-row .rdp-del{padding:6px 8px;font-size:12px}
+    .rdp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:96px}
+  }
+  .rdp-addr{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;font-size:13.5px}
+  .rdp-addr code{font-family:var(--mono);font-size:13.5px;background:rgba(102,112,133,.12);padding:4px 9px;border-radius:8px;word-break:break-all}
+  .rdp-hint{margin-top:8px;font-size:12.5px;color:var(--muted);line-height:1.65}
+  .rdp-warn{border-left:3px solid var(--warn);background:rgba(247,144,9,.10);padding:11px 13px;border-radius:10px;font-size:13.5px;line-height:1.8}
+  .rdp-warn b{color:#b25c00}
+  .rdp-prereq{margin-top:12px;padding:11px 13px;border-radius:10px;background:rgba(47,107,255,.09);font-size:13px;line-height:1.8}
+  .rdp-prereq code{font-family:var(--mono);background:rgba(102,112,133,.14);padding:1px 6px;border-radius:6px}
+  .rdp-field{margin-top:14px}
+  .rdp-field label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+  .rdp-preview{margin-top:10px;font-size:12.5px;color:var(--muted);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"><img class="bg-wallpaper" id="bgWallpaper" alt=""></div>
+
+<!-- 初始化 / 解锁 -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <img class="gate-logo" src="logo.png" alt="Lucky STUN 助手">
+    <h1 id="gateTitle">Lucky STUN 助手</h1>
+    <p class="sub" id="gateSub">请输入访问密码</p>
+    <div id="gateSetup" class="hidden">
+      <div class="field">
+        <label>设置访问密码</label>
+        <input class="input" id="setupPwd" type="password" placeholder="至少 4 位" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label>确认密码</label>
+        <input class="input" id="setupPwd2" type="password" placeholder="再输入一次" autocomplete="new-password">
+      </div>
+      <button class="btn block" id="setupBtn">创建并进入</button>
+      <button class="btn ghost block" id="setupSkipBtn" type="button">不设置密码，直接进入</button>
+      <div class="tip">密码仅保存在本设备，可随时在「设置 → 访问密码」中开启或关闭。</div>
+    </div>
+    <div id="gateUnlock">
+      <div class="field">
+        <input class="input" id="unlockPwd" type="password" placeholder="访问密码" autocomplete="current-password">
+      </div>
+      <button class="btn block" id="unlockBtn">解锁</button>
+      <div class="tip hidden" id="unlockHint">忘记密码？SSH 登录终端执行<br><code>/etc/init.d/stunlink resetpass</code><br>即可清除密码并免密码进入。</div>
+    </div>
+    <div class="err-msg" id="gateErr"></div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div class="app hidden" id="main">
+  <div class="topbar">
+    <div class="brand">
+      <img src="logo.png" alt="">
+      <div>
+        <h1>Lucky STUN 助手</h1>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <a class="toplink" id="tutorialLink" href="https://bk.665426.xyz/#/post/16" target="_blank" rel="noopener noreferrer" title="查看教程" aria-label="查看教程">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>查看教程</span>
+    </a>
+    <a class="toplink" id="luckyLink" href="https://lucky666.cn/" target="_blank" rel="noopener noreferrer" title="Lucky 官网" aria-label="Lucky 官网">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"/></svg>
+      <span>Lucky 官网</span>
+    </a>
+    <button class="toplink" id="openAdminBtn" type="button" title="打开 Lucky 后台" aria-label="打开 Lucky 后台">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3h7v7"/><path d="M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
+      <span>打开后台</span>
+    </button>
+    <button class="icon-btn" id="refreshBtn" title="刷新">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <button class="icon-btn" id="settingsBtn" title="设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 3.6 15a1.7 1.7 0 0 0-1.55-1H2a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.36.4.66.73.87"/></svg>
+    </button>
+    <button class="icon-btn" id="lockBtn" title="锁定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    </button>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat">
+      <div class="k">Web 服务链接</div>
+      <div class="v" id="siteCount">-</div>
+    </div>
+    <div class="stat">
+      <div class="k">STUN 规则</div>
+      <div class="v" id="ruleCount">-</div>
+    </div>
+    <div class="stat">
+      <div class="k">最后刷新</div>
+      <div class="v" id="lastRefresh" style="font-size:14px">-</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <span class="hint" id="autoHint"></span>
+    <div class="spacer"></div>
+  </div>
+
+  <div id="alerts"></div>
+
+  <div class="script-fold" id="scriptFold">
+    <button class="script-toggle" id="scriptToggle" type="button" aria-expanded="false" aria-controls="scriptPanel">
+      <span class="section-title script-title">一键脚本</span>
+      <span class="script-chev" id="scriptChev">展开</span>
+    </button>
+    <div class="script-panel" id="scriptPanel" hidden>
+      <div class="oneclick">
+        <div class="oc-text">
+          <b>一键 STUN 配置</b>
+          <span>先备份 Lucky 配置，再为证书追加 *.stun 域名、将 Web 服务主规则监听类型改为全选（IPv4+IPv6）、按 Web 服务端口创建 STUN 规则，并在每个动态域名任务中新增 *.STUN 泛域名及 Web 服务子规则对应的具体域名记录。</span>
+        </div>
+        <button class="btn oc-btn" id="oneclickBtn" type="button">一键配置</button>
+      </div>
+      <div class="oneclick">
+        <div class="oc-text">
+          <b>一键配置白名单</b>
+          <span>配置 GeoCN 地址库、省级与局域网 IP 白名单、CorazaWAF 实例，并创建每日自动更新任务；完成后可选择应用到全部 Web 服务规则。</span>
+        </div>
+        <button class="btn oc-btn" id="oneclickWlBtn" type="button">一键配置</button>
+      </div>
+      <div class="rdp-group" id="rdpGroup">
+        <div class="oneclick">
+          <div class="oc-text">
+            <b>一键远程桌面</b>
+            <span>为电脑的远程桌面（3389）创建 STUN 穿透规则与 A 记录域名，生成「动态域名:公网端口」的远程地址；支持随时关闭穿透，避免长期暴露公网。</span>
+          </div>
+          <button class="btn oc-btn" id="rdpBtn" type="button">一键配置</button>
+        </div>
+        <div id="rdpList"></div>
+      </div>
+      <div class="script-more">尽情期待后续更新更多脚本</div>
+    </div>
+  </div>
+
+  <div class="section-bar">
+    <div class="section-title sites-title" id="sitesTitle">外网直达 · 规则名称与访问链接</div>
+    <button class="btn ghost small eye-btn" id="eyeBtn" type="button" title="显示完整域名与端口" aria-label="显示完整域名与端口">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="eyeLabel">显示</span>
+    </button>
+  </div>
+  <div id="ddnsSrc"></div>
+  <div id="siteList"></div>
+  <footer class="app-footer">
+    <span>软件logo已经过lucky作者古大羊授权使用</span>
+  </footer>
+</div>
+
+<!-- 设置抽屉 -->
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <h2>设置</h2>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="drawerClose" title="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <div class="group">
+      <h3>Lucky 连接</h3>
+      <div class="field">
+        <label>后台地址</label>
+        <input class="input" id="cfgUrl" placeholder="例如 http://192.168.1.2:16601 或带安全码 http://192.168.1.2:1666/mycode" autocomplete="off" spellcheck="false">
+        <small class="hint">填 Lucky 后台访问地址，默认端口通常为 16601。如果 Lucky 后台设置了安全码（安全入口），必须把安全码路径一起填上，例如 http://192.168.1.2:1666/mycode 中的 <b>/mycode</b> 就是安全码，漏填会提示“Are you ok?”而读不到数据。</small>
+      </div>
+      <div class="field">
+        <label>账号</label>
+        <input class="input" id="cfgUser" placeholder="Lucky 登录账号" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input class="input" id="cfgPass" type="password" placeholder="留空表示不修改" autocomplete="new-password">
+      </div>
+      <div class="row switchrow">
+        <div class="txt">忽略 HTTPS 证书校验<small>Lucky 使用自签证书时开启</small></div>
+        <label class="switch"><input type="checkbox" id="cfgSkipTls"><span></span></label>
+      </div>
+      <div class="row">
+        <button class="btn ghost small" id="testBtn">测试连接</button>
+        <span class="hint" id="testResult" style="font-size:12.5px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>外网直达</h3>
+      <div class="field">
+        <label>链接协议</label>
+        <select class="input" id="cfgScheme">
+          <option value="https">https://</option>
+          <option value="http">http://</option>
+        </select>
+        <small class="hint">外网直达链接使用该协议，例如 https://xxxx.stun.xxxxxx.com:12345</small>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>外观</h3>
+      <div class="row switchrow">
+        <div class="txt">使用 Bing 每日壁纸<small>关闭后背景改为纯色，不再请求网络壁纸</small></div>
+        <label class="switch"><input type="checkbox" id="cfgWallpaper" checked><span></span></label>
+      </div>
+      <div class="field">
+        <div class="range-head"><label for="cfgBgBlur">背景模糊</label><b id="bgBlurVal">0</b></div>
+        <input type="range" id="cfgBgBlur" min="0" max="100" step="1" value="0">
+        <small class="hint" id="bgBlurHint">数值越大，整张壁纸越模糊；0 为清晰，仅在开启壁纸时生效</small>
+      </div>
+      <div class="glass-preview" id="glassPreview">
+        <div class="gp-img" id="glassPreviewImg"></div>
+        <div class="gp-tint"></div>
+        <div class="gp-card">毛玻璃实时预览</div>
+      </div>
+      <div class="field">
+        <div class="range-head"><label for="cfgGlassAlpha">毛玻璃透明度</label><b id="glassAlphaVal">50%</b></div>
+        <input type="range" id="cfgGlassAlpha" min="0" max="100" step="5" value="50">
+        <small class="hint">卡片背景的透明程度，数值越大越不透明，默认 50%</small>
+      </div>
+      <div class="field">
+        <div class="range-head"><label for="cfgGlassBlur">毛玻璃模糊</label><b id="glassBlurVal">10 px</b></div>
+        <input type="range" id="cfgGlassBlur" min="0" max="30" step="1" value="10">
+        <small class="hint">卡片背后背景的模糊半径，默认 10 px</small>
+      </div>
+      <div class="row">
+        <button class="btn ghost small" id="glassReset" type="button">恢复默认</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>刷新</h3>
+      <div class="refresh-note">仅在解锁或打开应用时读取一次，不再定时请求，避免与 Lucky 网页后台抢登录。需要更新数据时，点击右上角的刷新按钮。</div>
+    </div>
+
+    <div class="group">
+      <h3>访问密码</h3>
+      <div class="hint" id="pwdStateHint" style="margin:-4px 0 10px">当前已启用访问密码</div>
+      <div class="field" id="oldPwdField">
+        <label>当前密码</label>
+        <input class="input" id="cfgOldPwd" type="password" autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label>新密码</label>
+        <input class="input" id="cfgNewPwd" type="password" autocomplete="new-password" placeholder="至少 4 位">
+      </div>
+      <div class="row">
+        <button class="btn ghost small" id="pwdBtn">修改密码</button>
+        <button class="btn danger small" id="pwdClearBtn">取消访问密码</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>配置备份</h3>
+      <div class="field">
+        <small class="hint" id="backupHint">首次配置 Lucky 后会永久保存「最初的备份」；之后每执行一次一键脚本都会备份一次，只保留最近 10 份。</small>
+      </div>
+      <div id="backupList" class="bk-list"></div>
+    </div>
+
+    <div class="group">
+      <h3>关于</h3>
+      <div class="tip" style="margin:0 0 14px" id="aboutText">
+        Lucky STUN 助手<br>
+        作者：清蒸牛仔裤<br>
+        借助家中的飞牛FNID作为跳板访问STUN动态域名，给在外没IPV6环境的用户多一个快捷访问的途径，读取Lucky的STUN穿透结果并自动组合访问域名，支持访问密码保护与凭据加密存储。
+      </div>
+    </div>
+    <div class="group" id="uninstallGroup" hidden>
+      <h3>卸载</h3>
+      <div class="field">
+        <small class="hint">卸载时可选择保留或清除本机数据：访问密码、Lucky 地址与凭据、备份文件和回收站。</small>
+      </div>
+      <div class="row">
+        <button class="btn danger small" id="uninstallBtn" type="button">卸载应用</button>
+      </div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn ghost" id="drawerCancel">取消</button>
+    <button class="btn" id="saveBtn">保存设置</button>
+  </div>
+</aside>
+
+<!-- 一键配置弹窗 -->
+<div class="modal-mask" id="ocMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ocTitle">
+    <div class="modal-head"><h2 id="ocTitle">一键 STUN 配置</h2></div>
+    <div class="modal-body" id="ocBody"></div>
+    <div class="modal-foot" id="ocFoot"></div>
+  </div>
+</div>
+
+
+<!-- 卸载弹窗 -->
+<div class="modal-mask" id="unMask">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unTitle">
+    <div class="modal-head"><h2 id="unTitle">卸载 Lucky STUN 助手</h2></div>
+    <div class="modal-body" id="unBody"></div>
+    <div class="modal-foot" id="unFoot"></div>
+  </div>
+</div>
+
+<!-- 首次下载备份安全提示 -->
+<div class="modal-mask" id="bkTipMask">
+  <div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="bkTipTitle">
+    <div class="modal-head"><h2 id="bkTipTitle">备份文件请妥善保管</h2></div>
+    <div class="modal-body">
+      <div class="bk-tip-main">备份请勿发给他人，避免 key、域名、认证信息等泄露</div>
+      <div class="bk-tip-sub">备份文件包含 Lucky 地址、账号密码，以及 DDNS、STUN 的域名与认证信息，泄露后他人可直接接管你的 Lucky 配置。仅用于自己换机或恢复时使用。</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="bkTipCancel" type="button">取消</button>
+      <button class="btn" id="bkTipOk" type="button">我已了解，继续下载</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var API = (function () {
+    var p = location.pathname;
+    if (p.endsWith("/")) return p;
+    if (/\/[^\/]*\.[a-z0-9]+$/i.test(p)) return p.replace(/\/[^\/]*$/, "/");
+    return p + "/";
+  })();
+
+  // 解锁令牌同时写入 Cookie：LuCI 内嵌反代（uhttpd CGI）不转发自定义请求头，
+  // 只有 Cookie 能可靠透传到后端，保证右侧内嵌窗口可直接解锁使用。
+  function readCookieToken() {
+    var m = document.cookie.match(/(?:^|;\s*)stunlink_token=([^;]*)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+
+  function saveToken(tok) {
+    state.token = tok || "";
+    try {
+      if (tok) sessionStorage.setItem("stunlink_token", tok);
+      else sessionStorage.removeItem("stunlink_token");
+    } catch (e) {}
+    if (tok) {
+      // 令牌由服务端 HMAC 签名并绑定当前密码，服务重启后仍有效；
+      // Cookie 设置 12 小时，与令牌有效期一致，避免刷新页面后又被要求输入密码。
+      document.cookie = "stunlink_token=" + encodeURIComponent(tok) + "; path=/; Max-Age=43200; SameSite=Lax";
+    } else {
+      document.cookie = "stunlink_token=; path=/; Max-Age=0; SameSite=Lax";
+    }
+  }
+
+  var state = {
+    token: sessionStorage.getItem("stunlink_token") || readCookieToken(),
+    timer: null,
+    autoRefresh: false,
+    interval: 15,
+    lastRules: [],
+    lastSites: [],
+    lastSitesData: null,
+    siteVisible: false,
+    settings: null,
+    initialized: false,
+    hasPassword: true,
+    appearance: { alpha: 0.5, blur: 10, bgBlur: 0 },
+    savedAppearance: { alpha: 0.5, blur: 10, bgBlur: 0 },
+    wallpaperEnabled: localStorage.getItem("stunlink_wallpaper") !== "0",
+    savedWallpaper: localStorage.getItem("stunlink_wallpaper") !== "0",
+    wallpaperLoading: false
+  };
+
+  var el = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function maskUrl(url) {
+    return String(url || "").replace(/^([a-zA-Z][\w+.\-]*:\/\/)[^\/:?#]+/, function (m, scheme) {
+      return scheme + "*********";
+    });
+  }
+
+  function maskDomain(domain) {
+    var d = String(domain || "").trim();
+    if (!d) return "";
+    var prefix = "";
+    if (d.indexOf("*.") === 0) {
+      prefix = "*.";
+      d = d.slice(2);
+    }
+    var parts = d.split(".");
+    if (parts.length > 1 && (parts[0] === "v4" || parts[0] === "v6")) {
+      prefix += parts[0] + ".";
+    }
+    return prefix + "********";
+  }
+
+  function clampNumber(value, min, max, fallback) {
+    var n = Number(value);
+    if (!isFinite(n)) n = fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function applyAppearance(appearance, syncControls) {
+    var alpha = clampNumber(appearance && appearance.alpha, 0, 1, 0.5);
+    var blur = Math.round(clampNumber(appearance && appearance.blur, 0, 30, 10));
+    var bgBlur = Math.round(clampNumber(appearance && appearance.bgBlur, 0, 100, 0));
+    var bgBlurPx = Math.round(bgBlur * 0.6 * 10) / 10;
+    document.documentElement.style.setProperty("--glass-alpha", String(alpha));
+    document.documentElement.style.setProperty("--glass-blur", blur + "px");
+    document.documentElement.style.setProperty("--bg-blur", bgBlurPx + "px");
+    document.documentElement.style.setProperty("--bg-blur-scale", String(Math.round((1 + bgBlurPx / 300) * 1000) / 1000));
+    document.documentElement.style.setProperty("--bg-blur-preview", (Math.round(bgBlur * 0.12 * 10) / 10) + "px");
+    var alphaVal = el("glassAlphaVal"), blurVal = el("glassBlurVal"), bgBlurVal = el("bgBlurVal");
+    if (alphaVal) alphaVal.textContent = Math.round(alpha * 100) + "%";
+    if (blurVal) blurVal.textContent = blur + " px";
+    if (bgBlurVal) bgBlurVal.textContent = bgBlur;
+    if (syncControls) {
+      var alphaBox = el("cfgGlassAlpha"), blurBox = el("cfgGlassBlur"), bgBlurBox = el("cfgBgBlur");
+      if (alphaBox) alphaBox.value = String(Math.round(alpha * 100));
+      if (blurBox) blurBox.value = String(blur);
+      if (bgBlurBox) bgBlurBox.value = String(bgBlur);
+    }
+    syncBgBlurAvailability();
+  }
+
+  function syncBgBlurAvailability() {
+    var on = !!state.wallpaperEnabled;
+    var box = el("cfgBgBlur");
+    if (box) box.disabled = !on;
+    var hint = el("bgBlurHint");
+    if (hint) hint.textContent = on
+      ? "数值越大，整张壁纸越模糊；0 为清晰"
+      : "壁纸已关闭，背景模糊不生效";
+  }
+
+  function readGlassControls() {
+    var alphaBox = el("cfgGlassAlpha"), blurBox = el("cfgGlassBlur"), bgBlurBox = el("cfgBgBlur");
+    return {
+      alpha: clampNumber(parseInt(alphaBox.value, 10) / 100, 0, 1, 0.5),
+      blur: Math.round(clampNumber(parseInt(blurBox.value, 10), 0, 30, 10)),
+      bgBlur: Math.round(clampNumber(parseInt(bgBlurBox.value, 10), 0, 100, 0))
+    };
+  }
+
+  function syncWallpaperClasses() {
+    var fx = document.querySelector(".bg-fx");
+    var img = el("bgWallpaper");
+    var preview = el("glassPreview");
+    var loaded = !!(state.wallpaperEnabled && img && img.classList.contains("loaded"));
+    if (fx) {
+      fx.classList.toggle("no-wallpaper", !state.wallpaperEnabled);
+      fx.classList.toggle("wallpaper-on", !!state.wallpaperEnabled);
+    }
+    if (preview) preview.classList.toggle("has-wallpaper", loaded);
+    localStorage.setItem("stunlink_wallpaper", state.wallpaperEnabled ? "1" : "0");
+  }
+
+  function applyWallpaper(enabled, syncControls) {
+    state.wallpaperEnabled = !!enabled;
+    syncBgBlurAvailability();
+    var img = el("bgWallpaper");
+    if (syncControls && el("cfgWallpaper")) el("cfgWallpaper").checked = state.wallpaperEnabled;
+    if (!state.wallpaperEnabled) {
+      state.wallpaperLoading = false;
+      if (img) {
+        img.classList.remove("loaded");
+        img.removeAttribute("src");
+      }
+      var pv = el("glassPreviewImg");
+      if (pv) pv.style.backgroundImage = "";
+      syncWallpaperClasses();
+      return;
+    }
+    syncWallpaperClasses();
+    if (!(img && img.classList.contains("loaded")) && !state.wallpaperLoading) loadWallpaper();
+  }
+
+  function loadWallpaper() {
+    if (!state.wallpaperEnabled) { syncWallpaperClasses(); return Promise.resolve(); }
+    if (state.wallpaperLoading) return Promise.resolve();
+    state.wallpaperLoading = true;
+    function onFail() {
+      state.wallpaperLoading = false;
+      var img = el("bgWallpaper");
+      if (img) {
+        img.classList.remove("loaded");
+        img.removeAttribute("src");
+      }
+      syncWallpaperClasses();
+    }
+    return fetch(API + "api/wallpaper", { credentials: "same-origin" })
+      .then(function (res) { return res.json(); })
+      .then(function (d) {
+        if (!state.wallpaperEnabled) { state.wallpaperLoading = false; return; }
+        if (!d || !d.ok || !d.url) return onFail();
+        var img = el("bgWallpaper");
+        if (!img) { state.wallpaperLoading = false; return; }
+        img.onload = function () {
+          state.wallpaperLoading = false;
+          if (!state.wallpaperEnabled) return;
+          img.classList.add("loaded");
+          var pv = el("glassPreviewImg");
+          if (pv) pv.style.backgroundImage = 'url("' + API + d.url + '")';
+          syncWallpaperClasses();
+        };
+        img.onerror = onFail;
+        img.src = API + d.url;
+      })
+      .catch(onFail);
+  }
+
+  function toast(msg, kind) {
+    var wrap = el("toastWrap");
+    var t = document.createElement("div");
+    t.className = "toast " + (kind || "");
+    t.textContent = msg;
+    wrap.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add("show"); });
+    setTimeout(function () {
+      t.classList.remove("show");
+      setTimeout(function () { t.remove(); }, 260);
+    }, 2200);
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = opts.headers || {};
+    if (state.token) headers["X-Unlock-Token"] = state.token;
+    if (opts.body) headers["Content-Type"] = "application/json";
+    return fetch(API + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      credentials: "same-origin"
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.status === 401) {
+          lockScreen();
+          throw new Error(data.message || "需要解锁");
+        }
+        if (!res.ok) {
+          var err = new Error(data.message || ("请求失败 " + res.status));
+          err.data = data;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  var BK_TIP_KEY = "stunlink_backup_tip_seen_v1";
+  var bkTipResolve = null;
+
+  function bkTipSeen() {
+    try { return localStorage.getItem(BK_TIP_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function bkTipMark() {
+    try { localStorage.setItem(BK_TIP_KEY, "1"); } catch (e) {}
+  }
+
+  function closeBkTip(ok) {
+    var mask = el("bkTipMask");
+    if (mask) mask.classList.remove("open");
+    var fn = bkTipResolve;
+    bkTipResolve = null;
+    if (fn) fn(!!ok);
+  }
+
+  function askBkTip() {
+    return new Promise(function (resolve) {
+      bkTipResolve = resolve;
+      el("bkTipMask").classList.add("open");
+      setTimeout(function () { el("bkTipOk").focus(); }, 30);
+    });
+  }
+
+  function downloadBackup(name) {
+    if (bkTipSeen()) return doDownloadBackup(name);
+    return askBkTip().then(function (ok) {
+      if (!ok) return null;
+      bkTipMark();
+      return doDownloadBackup(name);
+    });
+  }
+
+  function doDownloadBackup(name) {
+    var headers = {};
+    if (state.token) headers["X-Unlock-Token"] = state.token;
+    var url = API + "api/backup/download" + (name ? ("?name=" + encodeURIComponent(name)) : "");
+    return fetch(url, { headers: headers, credentials: "same-origin" })
+      .then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            throw new Error(data.message || ("下载失败 " + res.status));
+          });
+        }
+        return res.blob();
+      })
+      .then(function (blob) {
+        var a = document.createElement("a");
+        var obj = URL.createObjectURL(blob);
+        a.href = obj;
+        a.download = name || ("lucky_backup_" + Date.now() + ".zip");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(obj); }, 4000);
+        toast("备份已下载到本机", "ok");
+      })
+      .catch(function (e) { toast(e.message, "err"); });
+  }
+
+  var BK_STATE = { recent: [], initial: [] };
+  var BK_RETRY = 0;
+
+  function bkDateText(it) {
+    if (!it) return "";
+    var date = it.date || "";
+    if (!date) {
+      var m = String(it.name || "").match(/(\d{4}-\d{2}-\d{2})/);
+      date = m ? m[1] : "";
+    }
+    return date;
+  }
+
+  function bkRowHtml(it) {
+    var permanent = it.kind === "initial";
+    var date = bkDateText(it);
+    var title = permanent ? "最初的备份" : "配置备份";
+    var sub = (date || "日期未知");
+    if (it.clock) sub += " · " + it.clock;
+    sub += " · " + fmtSize(it.size);
+    var tools = '<button class="btn ghost small" data-bk-dl="' + esc(it.name) + '" type="button">下载</button>';
+    tools += '<button class="btn ghost small" data-bk-rs="' + esc(it.name) + '" type="button">恢复</button>';
+    if (!permanent) {
+      tools += '<button class="btn ghost small" data-bk-del="' + esc(it.name) + '" type="button">删除</button>';
+    }
+    return '<div class="bk-row' + (permanent ? " initial" : "") + '">' +
+      '<div class="bk-main"><b>' + title + '</b><small>' + esc(sub) + '</small></div>' +
+      '<div class="bk-tools">' + tools + '</div></div>';
+  }
+
+  function refreshBackupInfo() {
+    api("api/backup/info").then(function (d) {
+      var recent = (d && (d.recent || d.backups)) || [];
+      recent = recent.filter(function (it) { return it && it.kind !== "initial"; });
+      var initial = (d && d.initial) || [];
+      BK_STATE.recent = recent;
+      BK_STATE.initial = initial;
+      var box = el("backupList");
+      if (!box) return;
+      var html = "";
+      if (recent.length) {
+        html += recent.map(bkRowHtml).join("");
+      } else {
+        html += '<div class="bk-empty">还没有脚本备份，执行一次「一键 STUN 配置」或「一键配置白名单」会自动备份。</div>';
+      }
+      html += '<div class="bk-sep">最初的备份（永久保存）</div>';
+      html += initial.length ? initial.map(bkRowHtml).join("")
+        : '<div class="bk-empty">首次配置 Lucky 地址、账号、密码后会自动生成。</div>';
+      box.innerHTML = html;
+      if (recent.length || initial.length) {
+        el("backupHint").textContent = "脚本备份保留最近 " + (d.recent_limit || 10) +
+          " 份，最新在前面；「最初的备份」永久保存。";
+      }
+      if (d && d.initial_pending && BK_RETRY < 3) {
+        BK_RETRY += 1;
+        setTimeout(refreshBackupInfo, 2500);
+      } else if (initial.length) {
+        BK_RETRY = 0;
+      }
+    }).catch(function () {});
+  }
+
+  function restoreBackupFromSettings(name) {
+    if (!confirm("确定要恢复到「" + name + "」吗？\nLucky 配置会被替换并重启，当前设置将丢失。")) return;
+    toast("正在恢复备份，Lucky 会短暂重启…", "info");
+    api("api/backup/restore", { name: name }).then(function (d) {
+      if (!d.ok) { toast(d.message || "恢复失败", "err"); return; }
+      toast("已恢复备份，Lucky 正在重启", "ok");
+      setTimeout(refreshBackupInfo, 2000);
+    }).catch(function (e) { toast(e.message, "err"); });
+  }
+
+  function deleteBackupFromSettings(name) {
+    if (!confirm("确定要把「" + name + "」移入回收站吗？\n回收站保留 " +
+      (30) + " 天，到期后自动清除。")) return;
+    api("api/backup/recycle", { name: name }).then(function (d) {
+      if (!d.ok) { toast(d.message || "删除失败", "err"); return; }
+      toast("已移入回收站，保留 30 天，到期后自动清除", "ok");
+      refreshBackupInfo();
+    }).catch(function (e) { toast(e.message, "err"); });
+  }
+
+
+  var unInfo = null;
+
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return n + " B";
+  }
+
+  function refreshUninstallInfo() {
+    api("api/uninstall/info").then(function (d) {
+      unInfo = d;
+      el("uninstallGroup").hidden = !(d && d.supported);
+    }).catch(function () {
+      el("uninstallGroup").hidden = true;
+    });
+  }
+
+  function closeUninstall() {
+    el("unMask").classList.remove("open");
+  }
+
+  function openUninstall() {
+    if (!unInfo || !unInfo.supported) return;
+    var size = fmtSize(unInfo.data_size);
+    el("unBody").innerHTML =
+      '<div>将卸载 <b>' + esc(unInfo.package || "luci-app-stunlink") + '</b> 程序与 LuCI 菜单，请选择本机数据如何处理：</div>' +
+      '<div class="uninstall-choice">' +
+        '<label class="uninstall-opt on" id="unOptKeep">' +
+          '<input type="radio" name="unMode" value="keep" checked>' +
+          '<span><b>保留数据</b><small>只卸载程序，保留 /etc/stunlink 中的访问密码、Lucky 地址与凭据、备份文件和回收站。重新安装后可直接继续使用。</small></span>' +
+        '</label>' +
+        '<label class="uninstall-opt" id="unOptPurge">' +
+          '<input type="radio" name="unMode" value="purge">' +
+          '<span><b>清除数据</b><small>卸载程序并删除 /etc/stunlink（约 ' + size + '）：访问密码、Lucky 凭据、备份文件和回收站全部删除，无法恢复。</small></span>' +
+        '</label>' +
+      '</div>' +
+      '<div class="uninstall-warn">卸载开始后本页面将停止服务并失效，约 10 秒后请回到 LuCI 服务列表查看结果。</div>';
+    el("unFoot").innerHTML =
+      '<button class="btn ghost" id="unCancel" type="button">取消</button>' +
+      '<button class="btn danger" id="unConfirm" type="button">确认卸载</button>';
+    Array.prototype.forEach.call(el("unBody").querySelectorAll('input[name="unMode"]'), function (r) {
+      r.addEventListener("change", function () {
+        el("unOptKeep").classList.toggle("on", r.checked && r.value === "keep");
+        el("unOptPurge").classList.toggle("on", r.checked && r.value === "purge");
+      });
+    });
+    el("unCancel").addEventListener("click", closeUninstall);
+    el("unConfirm").addEventListener("click", doUninstall);
+    el("unMask").classList.add("open");
+  }
+
+  function doUninstall() {
+    var picked = el("unBody").querySelector('input[name="unMode"]:checked');
+    var purge = !!(picked && picked.value === "purge");
+    if (purge && !confirm("将删除 /etc/stunlink 内的全部数据，且无法恢复。确定继续？")) return;
+    el("unConfirm").disabled = true;
+    el("unConfirm").textContent = "正在卸载…";
+    api("api/uninstall", { method: "POST", body: { purge: purge, confirm: "UNINSTALL" } })
+      .then(function () {
+        el("unBody").innerHTML =
+          '<div class="oc-step"><div class="oc-h ok">✓ 已开始卸载</div><ul>' +
+            '<li>程序与 LuCI 菜单将被移除</li>' +
+            '<li>' + (purge ? "本机数据将一并清除" : "本机数据保留在 /etc/stunlink") + '</li>' +
+            '<li>约 10 秒后本页面失效</li>' +
+          '</ul></div>';
+        el("unFoot").innerHTML = "";
+        setTimeout(function () { location.href = "/cgi-bin/luci/admin/services"; }, 10000);
+      })
+      .catch(function (e) {
+        el("unConfirm").disabled = false;
+        el("unConfirm").textContent = "确认卸载";
+        toast(e.message, "err");
+      });
+  }
+
+  function showGate(mode) {
+    el("main").classList.add("hidden");
+    el("gate").classList.remove("hidden");
+    el("gateErr").textContent = "";
+    el("gateSetup").classList.toggle("hidden", mode !== "setup");
+    el("gateUnlock").classList.toggle("hidden", mode === "setup");
+    el("gateSub").textContent = mode === "setup"
+      ? "首次使用，请先设置访问密码"
+      : "请输入访问密码";
+    if (el("unlockHint")) el("unlockHint").classList.toggle("hidden", unlockFails < 3);
+    el("gateTitle").textContent = "Lucky STUN 助手";
+    setTimeout(function () {
+      var box = mode === "setup" ? el("setupPwd") : el("unlockPwd");
+      if (box) box.focus();
+    }, 120);
+  }
+
+  function lockScreen() {
+    saveToken("");
+    stopTimer();
+    // 免密码模式下不应再弹密码框，直接重新加载进入主界面。
+    if (state.hasPassword === false) { location.reload(); return; }
+    showGate("unlock");
+  }
+
+  function showMain() {
+    el("gate").classList.add("hidden");
+    el("main").classList.remove("hidden");
+    loadConfig().then(function () {
+      loadStun();
+      loadRdpStatus();
+    });
+  }
+
+  // ---------------- 认证 ----------------
+  var unlockFails = 0;
+  el("unlockBtn").addEventListener("click", doUnlock);
+  el("unlockPwd").addEventListener("keydown", function (e) { if (e.key === "Enter") doUnlock(); });
+
+  var unlockLockTimer = null;
+  var unlockLockLeft = 0;
+
+  function setUnlockLocked(on) {
+    if (el("unlockBtn")) el("unlockBtn").disabled = on;
+    if (el("unlockPwd")) el("unlockPwd").disabled = on;
+  }
+
+  function startUnlockLock(secs) {
+    secs = parseInt(secs, 10);
+    if (!secs || secs < 1) secs = 60;
+    if (unlockLockTimer) clearInterval(unlockLockTimer);
+    unlockLockLeft = secs;
+    setUnlockLocked(true);
+    if (el("gateErr")) el("gateErr").textContent = "密码错误次数过多，请 " + unlockLockLeft + " 秒后再试";
+    unlockLockTimer = setInterval(function () {
+      unlockLockLeft -= 1;
+      if (unlockLockLeft <= 0) {
+        clearInterval(unlockLockTimer);
+        unlockLockTimer = null;
+        unlockLockLeft = 0;
+        unlockFails = 0;
+        if (el("unlockHint")) el("unlockHint").classList.add("hidden");
+        if (el("gateErr")) el("gateErr").textContent = "";
+        setUnlockLocked(false);
+        if (el("unlockPwd")) el("unlockPwd").focus();
+        return;
+      }
+      if (el("gateErr")) el("gateErr").textContent = "密码错误次数过多，请 " + unlockLockLeft + " 秒后再试";
+    }, 1000);
+  }
+
+  function doUnlock() {
+    if (unlockLockTimer) return;
+    var pwd = el("unlockPwd").value;
+    if (!pwd) { el("gateErr").textContent = "请输入密码"; return; }
+    el("unlockBtn").disabled = true;
+    api("api/unlock", { method: "POST", body: { password: pwd } })
+      .then(function (d) {
+        unlockFails = 0;
+        if (el("unlockHint")) el("unlockHint").classList.add("hidden");
+        saveToken(d.token);
+        state.hasPassword = d.has_password !== false;
+        el("unlockPwd").value = "";
+        showMain();
+        syncPwdSection();
+      })
+      .catch(function (e) {
+        var data = (e && e.data) || {};
+        if (data.error === "too_many") {
+          startUnlockLock(data.retry_after);
+          return;
+        }
+        el("gateErr").textContent = e.message;
+        unlockFails += 1;
+        if (unlockFails >= 3 && el("unlockHint")) el("unlockHint").classList.remove("hidden");
+        if (unlockFails >= 5) startUnlockLock(60);
+      })
+      .finally(function () { if (!unlockLockTimer) el("unlockBtn").disabled = false; });
+  }
+
+  el("setupBtn").addEventListener("click", doSetup);
+  el("setupPwd2").addEventListener("keydown", function (e) { if (e.key === "Enter") doSetup(); });
+
+  function doSetup() {
+    var a = el("setupPwd").value, b = el("setupPwd2").value;
+    if (a.length < 4) { el("gateErr").textContent = "密码至少 4 位"; return; }
+    if (a !== b) { el("gateErr").textContent = "两次输入的密码不一致"; return; }
+    el("setupBtn").disabled = true;
+    api("api/setup", { method: "POST", body: { password: a } })
+      .then(function (d) {
+        saveToken(d.token);
+        state.hasPassword = d.has_password !== false;
+        showMain();
+        syncPwdSection();
+        toast("已设置访问密码", "ok");
+      })
+      .catch(function (e) { el("gateErr").textContent = e.message; })
+      .finally(function () { el("setupBtn").disabled = false; });
+  }
+
+  el("setupSkipBtn").addEventListener("click", function () {
+    el("setupSkipBtn").disabled = true;
+    api("api/setup", { method: "POST", body: { skip: true } })
+      .then(function (d) {
+        saveToken(d.token);
+        state.hasPassword = false;
+        showMain();
+        syncPwdSection();
+        toast("已跳过密码设置，可在设置中随时开启", "ok");
+      })
+      .catch(function (e) { el("gateErr").textContent = e.message; })
+      .finally(function () { el("setupSkipBtn").disabled = false; });
+  });
+
+  function syncPwdSection() {
+    var has = state.hasPassword !== false;
+    var hint = el("pwdStateHint");
+    if (hint) hint.textContent = has ? "当前已启用访问密码" : "当前未启用访问密码，打开页面即可直接进入";
+    var oldField = el("oldPwdField");
+    if (oldField) oldField.classList.toggle("hidden", !has);
+    var btn = el("pwdBtn");
+    if (btn) btn.textContent = has ? "修改密码" : "开启密码保护";
+    var clearBtn = el("pwdClearBtn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !has);
+  }
+
+  el("openAdminBtn").addEventListener("click", function () {
+    var url = ((state.settings || {}).lucky_url || "").trim();
+    if (!url) {
+      toast("请先在设置中填写 Lucky 后台地址", "err");
+      return;
+    }
+    var target = API + "lucky/?stunlink_token=" + encodeURIComponent(state.token || "");
+    window.open(target, "_blank", "noopener,noreferrer");
+  });
+  el("lockBtn").addEventListener("click", function () {
+    api("api/lock", { method: "POST" }).catch(function () {}).then(lockScreen);
+  });
+  el("refreshBtn").addEventListener("click", function () {
+    var btn = el("refreshBtn");
+    btn.querySelector("svg").classList.add("spin");
+    loadRdpStatus();
+    loadStun().finally(function () {
+      setTimeout(function () { btn.querySelector("svg").classList.remove("spin"); }, 350);
+    });
+  });
+  el("eyeBtn").addEventListener("click", function () {
+    state.siteVisible = !state.siteVisible;
+    updateEyeBtn();
+    if (state.lastSitesData) renderSites(state.lastSitesData);
+    else if (state.lastSites.length) renderSites({ ok: true, groups: state.lastSites });
+  });
+
+  // ---------------- 配置 ----------------
+  function loadConfig() {
+    return api("api/config").then(function (d) {
+      state.settings = d;
+      el("cfgUrl").value = d.lucky_url || "";
+      el("cfgUser").value = d.lucky_user || "";
+      el("cfgPass").value = "";
+      el("cfgPass").placeholder = d.has_lucky_password ? "已保存，留空表示不修改" : "请输入 Lucky 密码";
+      el("cfgSkipTls").checked = !!d.skip_tls_verify;
+      state.autoRefresh = false;
+      state.interval = 15;
+      el("cfgScheme").value = d.site_scheme === "http" ? "http" : "https";
+      var appearance = {
+        alpha: clampNumber(d.glass_alpha, 0, 1, 0.5),
+        blur: Math.round(clampNumber(d.glass_blur, 0, 30, 10)),
+        bgBlur: Math.round(clampNumber(d.bg_blur, 0, 100, 0))
+      };
+      state.appearance = appearance;
+      state.savedAppearance = { alpha: appearance.alpha, blur: appearance.blur, bgBlur: appearance.bgBlur };
+      applyAppearance(appearance, true);
+      var wallpaperOn = d.wallpaper_enabled !== false;
+      state.wallpaperEnabled = wallpaperOn;
+      state.savedWallpaper = wallpaperOn;
+      applyWallpaper(wallpaperOn, true);
+      updateAutoHint();
+      if (!(d.lucky_url || "").trim() && !state.guided) {
+        state.guided = true;
+        openDrawer();
+        setTimeout(function () { el("cfgUrl").focus(); }, 260);
+      }
+    }).catch(function (e) {
+      if (e.message && e.message.indexOf("解锁") < 0) toast(e.message, "err");
+    });
+  }
+
+  function updateAutoHint() {
+    el("autoHint").textContent = "解锁时刷新一次，需要更新请点右上角刷新";
+  }
+
+  function previewGlass() {
+    state.appearance = readGlassControls();
+    applyAppearance(state.appearance, false);
+  }
+  el("cfgGlassAlpha").addEventListener("input", previewGlass);
+  el("cfgGlassBlur").addEventListener("input", previewGlass);
+  el("cfgBgBlur").addEventListener("input", previewGlass);
+  el("cfgWallpaper").addEventListener("change", function () {
+    applyWallpaper(el("cfgWallpaper").checked, false);
+  });
+  el("glassReset").addEventListener("click", function () {
+    state.appearance = { alpha: 0.5, blur: 10, bgBlur: 0 };
+    applyAppearance(state.appearance, true);
+    applyWallpaper(true, true);
+  });
+
+  el("saveBtn").addEventListener("click", function () {
+    var body = {
+      lucky_url: el("cfgUrl").value.trim(),
+      lucky_user: el("cfgUser").value.trim(),
+      skip_tls_verify: el("cfgSkipTls").checked,
+      site_scheme: el("cfgScheme").value === "http" ? "http" : "https",
+      glass_alpha: state.appearance.alpha,
+      glass_blur: state.appearance.blur,
+      bg_blur: state.appearance.bgBlur,
+      wallpaper_enabled: state.wallpaperEnabled
+    };
+    var pwd = el("cfgPass").value;
+    if (pwd) body.lucky_password = pwd;
+    el("saveBtn").disabled = true;
+    api("api/config", { method: "POST", body: body })
+      .then(function () {
+        toast("设置已保存", "ok");
+        state.savedAppearance = { alpha: state.appearance.alpha, blur: state.appearance.blur, bgBlur: state.appearance.bgBlur };
+        state.savedWallpaper = state.wallpaperEnabled;
+        closeDrawer(true);
+        return loadConfig();
+      })
+      .then(loadStun)
+      .catch(function (e) { toast(e.message, "err"); })
+      .finally(function () { el("saveBtn").disabled = false; });
+  });
+
+  el("testBtn").addEventListener("click", function () {
+    var body = {
+      lucky_url: el("cfgUrl").value.trim(),
+      lucky_user: el("cfgUser").value.trim()
+    };
+    var pwd = el("cfgPass").value;
+    if (pwd) body.lucky_password = pwd;
+    el("testResult").textContent = "测试中…";
+    api("api/config/test", { method: "POST", body: body }).then(function (d) {
+      if (d.ok) {
+        el("testResult").style.color = "var(--ok)";
+        el("testResult").textContent = "连接成功，STUN 规则 " + d.rule_count + " 条" + (d.version ? "（v" + d.version + "）" : "");
+        setConn("ok", "已连接");
+      } else {
+        el("testResult").style.color = "var(--err)";
+        el("testResult").textContent = d.message || "连接失败";
+        setConn("err", "未连接");
+      }
+    }).catch(function (e) {
+      el("testResult").style.color = "var(--err)";
+      el("testResult").textContent = e.message;
+    });
+  });
+
+  el("pwdBtn").addEventListener("click", function () {
+    var oldP = el("cfgOldPwd").value, newP = el("cfgNewPwd").value;
+    if (state.hasPassword === false) {
+      if (!newP) { toast("请填写新密码", "err"); return; }
+    } else if (!oldP || !newP) {
+      toast("请填写当前密码和新密码", "err");
+      return;
+    }
+    api("api/unlock-password", { method: "POST", body: { old: oldP, new: newP } })
+      .then(function (d) {
+        saveToken(d.token);
+        state.hasPassword = true;
+        el("cfgOldPwd").value = "";
+        el("cfgNewPwd").value = "";
+        syncPwdSection();
+        toast("访问密码已更新", "ok");
+      })
+      .catch(function (e) { toast(e.message, "err"); });
+  });
+
+  el("pwdClearBtn").addEventListener("click", function () {
+    if (!confirm("取消后打开本页面无需密码即可进入，确定取消访问密码？")) return;
+    api("api/password/clear", { method: "POST" })
+      .then(function (d) {
+        saveToken(d.token);
+        state.hasPassword = false;
+        el("cfgOldPwd").value = "";
+        el("cfgNewPwd").value = "";
+        syncPwdSection();
+        toast("已取消访问密码", "ok");
+      })
+      .catch(function (e) { toast(e.message, "err"); });
+  });
+
+  // ---------------- 抽屉 ----------------
+  function openDrawer() {
+    el("drawer").classList.add("open");
+    el("drawerMask").classList.add("open");
+    refreshBackupInfo();
+    refreshUninstallInfo();
+  }
+  function closeDrawer(keepAppearance) {
+    el("drawer").classList.remove("open");
+    el("drawerMask").classList.remove("open");
+    if (!keepAppearance && state.savedAppearance) {
+      state.appearance = { alpha: state.savedAppearance.alpha, blur: state.savedAppearance.blur, bgBlur: state.savedAppearance.bgBlur };
+      applyAppearance(state.appearance, true);
+      applyWallpaper(state.savedWallpaper, true);
+    }
+  }
+  el("settingsBtn").addEventListener("click", openDrawer);
+  el("drawerClose").addEventListener("click", function () { closeDrawer(); });
+  el("drawerCancel").addEventListener("click", function () { closeDrawer(); });
+  el("drawerMask").addEventListener("click", function () { closeDrawer(); });
+  el("backupList").addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "BUTTON") return;
+    var dl = t.getAttribute("data-bk-dl");
+    var rs = t.getAttribute("data-bk-rs");
+    var del = t.getAttribute("data-bk-del");
+    if (dl) downloadBackup(dl);
+    else if (rs) restoreBackupFromSettings(rs);
+    else if (del) deleteBackupFromSettings(del);
+  });
+  el("uninstallBtn").addEventListener("click", openUninstall);
+  el("unMask").addEventListener("click", function (e) { if (e.target === el("unMask")) closeUninstall(); });
+  el("bkTipOk").addEventListener("click", function () { closeBkTip(true); });
+  el("bkTipCancel").addEventListener("click", function () { closeBkTip(false); });
+  el("bkTipMask").addEventListener("click", function (e) { if (e.target === el("bkTipMask")) closeBkTip(false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && el("bkTipMask").classList.contains("open")) closeBkTip(false);
+  });
+
+  // ---------------- STUN ----------------
+  function setConn(kind, text) {
+    var dot = el("connDot"), txt = el("connText");
+    if (dot) dot.className = "dot " + kind;
+    if (txt) txt.textContent = text;
+  }
+
+  function loadStun() {
+    return api("api/stun").then(function (d) {
+      state.lastRules = d.rules || [];
+      el("ruleCount").textContent = d.ok ? (d.rules || []).length + " 条" : "-";
+      el("lastRefresh").textContent = new Date((d.updated_at || Date.now() / 1000) * 1000)
+        .toLocaleTimeString("zh-CN", { hour12: false });
+
+      var alerts = [];
+      if (!d.ok && d.kind === "unconfigured") {
+        setConn("warn", "未填写 Lucky 地址");
+        alerts.push('<div class="alert info"><div>' + esc(d.message || "尚未填写 Lucky 后台地址") + '</div></div>');
+        if (!state.guided) {
+          state.guided = true;
+          openDrawer();
+          setTimeout(function () { el("cfgUrl").focus(); }, 260);
+        }
+      } else if (!d.ok) {
+        setConn("err", "未连接");
+        alerts.push('<div class="alert"><div>' + esc(d.message || "读取失败") +
+          '</div></div><div class="alert info"><div>请检查设置中的 Lucky 地址、账号与密码，以及 Lucky 是否已开启 STUN 模块。</div></div>');
+      } else if (d.module_enabled === false) {
+        setConn("ok", "已连接");
+        alerts.push('<div class="alert info"><div>已连接 Lucky，但 STUN 模块未启用，请先在 Lucky 后台开启 STUN 穿透功能。</div></div>');
+      } else {
+        setConn("ok", "已连接");
+      }
+      el("alerts").innerHTML = alerts.join("");
+      scheduleTimer();
+      return loadSites();
+    }).catch(function (e) {
+      setConn("err", "读取失败");
+      el("alerts").innerHTML = '<div class="alert"><div>' + esc(e.message) + '</div></div>';
+    });
+  }
+
+  function loadSites() {
+    return api("api/sites").then(function (d) {
+      state.lastSites = d.groups || [];
+      renderSites(d);
+    }).catch(function (e) {
+      el("siteCount").textContent = "-";
+      el("siteList").innerHTML = '<div class="alert"><div>' + esc(e.message || "读取 Web 服务规则失败") + '</div></div>';
+    });
+  }
+
+  function renderSites(d) {
+    var box = el("siteList");
+    state.lastSitesData = d;
+    state.lastSites = d.groups || [];
+    renderDdnsSrc(d);
+    var groups = d.groups || [];
+    var linkCount = groups.reduce(function (n, g) { return n + (g.link_count || 0); }, 0);
+    el("siteCount").textContent = d.ok ? (linkCount ? linkCount + " 条" : "0 条") : "-";
+    var head = [];
+    if (!d.ok) {
+      box.innerHTML = '<div class="alert"><div>' + esc(d.message || "读取 Web 服务规则失败") + '</div></div>';
+      return;
+    }
+    if (d.web_ok === false) {
+      head.push('<div class="alert info"><div>' + esc(d.message || "当前 Lucky 不支持 Web 服务规则接口") + '</div></div>');
+    } else if (!groups.length) {
+      head.push('<div class="empty"><div class="big">暂无匹配的外网直达链接</div><div>请确认 Lucky「动态域名 - 任务记录」中有 IPv4 · 默认线路的域名，且「Web服务」子规则里填写了该域名下的域名（如 bmos.v4.example.xyz），即可按 STUN 动态端口自动组合链接。</div></div>');
+    } else {
+      head.push('<div class="sort-tip"><span>按住 ⠿ 拖动可调整规则与链接顺序，松手后自动保存</span><span class="sort-tip-sub">点击以下域名新窗口打开</span></div>');
+    }
+    box.innerHTML = head.join("") + groups.map(function (g) {
+      var badges = [];
+      badges.push('<span class="badge">' + esc(netText(g.network)) + '</span>');
+      if (g.listen_port) badges.push('<span class="badge">监听 ' + esc(g.listen_port) + '</span>');
+      if (g.stun && g.stun.length) {
+        var st = g.stun[0];
+        var stTxt = "STUN " + (st.name || st.key || "");
+        if (st.public_addr) stTxt += " · " + st.public_addr;
+        var fallback = (g.items || []).some(function (x) { return x.matched_by === "fallback"; });
+        if (fallback) stTxt += "（无监听端口，按 STUN 端口）";
+        badges.push('<span class="badge on">' + esc(stTxt) + '</span>');
+      } else {
+        badges.push('<span class="badge">未匹配 STUN</span>');
+      }
+      var items = (g.items || []).filter(function (it, idx, arr) {
+        return arr.findIndex(function (x) { return (x.key || x.primary) === (it.key || it.primary); }) === idx;
+      }).map(function (it) {
+        var right;
+        if (it.primary) {
+          var shown = state.siteVisible ? it.primary : maskUrl(it.primary);
+          right = '<a class="surl' + (state.siteVisible ? '' : ' masked') + '" href="' + esc(it.primary) +
+              '" target="_blank" rel="noopener noreferrer" title="在新窗口打开">' + esc(shown) + '</a>' +
+            '<button class="btn ghost small copy-site">复制</button>';
+        } else {
+          right = '<span class="swait">等待 STUN 公网端口</span>';
+        }
+        var subName = it.name || "未命名子规则";
+        if (subName === (g.name || "")) subName = "";
+        return '<div class="site" data-url="' + esc(it.primary || "") + '" data-key="' + esc(it.key || "") + '">' +
+          '<span class="drag-handle site-drag" title="按住拖动调整顺序">⠿</span>' +
+          (subName ? '<span class="sname">' + esc(subName) + '</span>' : '') +
+          '<div class="spacer"></div>' + right +
+        '</div>';
+      }).join("");
+      return '<div class="site-group" data-key="' + esc(g.key) + '">' +
+        '<div class="site-group-head">' +
+          '<span class="drag-handle group-drag" title="按住拖动调整规则顺序">⠿</span>' +
+          '<span class="name">' + esc(g.name || g.key) + '</span>' + badges.join("") +
+        '</div>' + (items || '<div class="site-empty">该规则下暂无启用的子规则。</div>') +
+      '</div>';
+    }).join("");
+
+    Array.prototype.forEach.call(box.querySelectorAll(".copy-site"), function (btn) {
+      btn.addEventListener("click", function () {
+        var url = btn.closest(".site").getAttribute("data-url");
+        if (url) copyText(url);
+      });
+    });
+    bindSort(box);
+    bindOpen(box);
+  }
+
+  function bindOpen(box) {
+    Array.prototype.forEach.call(box.querySelectorAll("a.surl"), function (a) {
+      a.addEventListener("click", function (e) {
+        var url = a.getAttribute("href") || "";
+        if (!url) return;
+        e.preventDefault();
+        var w = null;
+        try { w = window.open(url, "_blank", "noopener,noreferrer"); } catch (err) { w = null; }
+        if (!w) {
+          copyText(url);
+          toast("新窗口被宿主拦截，已复制链接，可粘贴到浏览器打开", "warn");
+        }
+      });
+    });
+  }
+
+  // ---------------- 一键脚本（STUN / 白名单） ----------------
+  var ocRunning = false;
+  var ocMode = "stun";
+  var ocBackups = [];
+
+  function ocOpen() { el("ocMask").classList.add("open"); }
+  function ocClose() {
+    if (ocRunning) return;
+    if (typeof rdpClearCount === "function") rdpClearCount();
+    el("ocMask").classList.remove("open");
+  }
+
+  // 局域网网段勾选：默认全选，支持全选 / 取消全选
+  var ocLanItems = null;
+  var ocLanNote = "";
+
+  function ocLanBlock() {
+    if (!ocLanItems || !ocLanItems.length) {
+      return '<div class="oc-lan-empty">' + esc(ocLanNote || "未读取到局域网网段，将按 Lucky 所在主机自动识别写入。") + '</div>';
+    }
+    var rows = ocLanItems.map(function (it) {
+      var cidr = it && it.cidr ? String(it.cidr) : "";
+      var names = (it && it.interfaces) || [];
+      var extra = names.length ? names.join(" · ") : "";
+      if (it && it.virtual) extra = extra ? (extra + " · 虚拟网卡") : "虚拟网卡";
+      return '<label class="oc-check oc-lan-net">' +
+        '<input type="checkbox" class="oc-lan-net-box" value="' + esc(cidr) + '" checked>' +
+        '<span><b>' + esc(cidr) + '</b>' +
+          (extra ? '<small>' + esc(extra) + '</small>' : '') +
+        '</span>' +
+      '</label>';
+    }).join("");
+    return '<div class="oc-lan">' +
+      '<div class="oc-lan-head">' +
+        '<label class="oc-check"><input type="checkbox" id="ocLanAll" checked><span>全选</span></label>' +
+        '<span class="oc-lan-count" id="ocLanCount">已选 ' + ocLanItems.length + '/' + ocLanItems.length + '</span>' +
+      '</div>' +
+      '<div class="oc-lan-list">' + rows + '</div>' +
+    '</div>';
+  }
+
+  function ocLanBind() {
+    var all = el("ocLanAll");
+    if (!all) return;
+    var boxes = [].slice.call(document.querySelectorAll(".oc-lan-net-box"));
+    function sync() {
+      var checked = boxes.filter(function (b) { return b.checked; }).length;
+      all.checked = boxes.length > 0 && checked === boxes.length;
+      all.indeterminate = checked > 0 && checked < boxes.length;
+      var cnt = el("ocLanCount");
+      if (cnt) cnt.textContent = "已选 " + checked + "/" + boxes.length;
+    }
+    all.addEventListener("change", function () {
+      boxes.forEach(function (b) { b.checked = all.checked; });
+      sync();
+    });
+    boxes.forEach(function (b) { b.addEventListener("change", sync); });
+    sync();
+  }
+
+  function ocLanSelected() {
+    var boxes = [].slice.call(document.querySelectorAll(".oc-lan-net-box"));
+    if (!boxes.length) return null;
+    return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+  }
+
+  function ocConfirmView(mode, backups) {
+    ocMode = mode || "stun";
+    backups = backups || [];
+    if (ocMode === "whitelist") {
+      el("ocTitle").textContent = "一键配置白名单";
+      el("ocBody").innerHTML =
+        '<div>点击“确定”后将对 Lucky 依次执行：</div>' +
+        '<ol class="oc-list">' +
+          '<li>从 GitHub 下载 <b>GeoCN.mmdb</b> 地址库</li>' +
+          '<li>安全中心 / IP 地址库：新增备注 <b>geocn</b>、类型 <b>geocn</b> 的地址库并上传文件</li>' +
+          '<li>读取当前公网出口所在的省级地区（如「省级」）</li>' +
+          '<li>安全中心 / IP 过滤 / 白名单：新增子规则「省级地区IP放行」，必须包含选「任意包含」，填入该省份</li>' +
+          '<li>安全中心 / IP 过滤 / 白名单：新增子规则 <b>局域网放行</b>，类型 <b>文本</b>，按下方勾选写入局域网网段（如 192.168.1.213 对应 <b>192.168.1.0/24</b>）；全部取消勾选则跳过此步</li>' +
+          '<li>计划任务：新增「geocn地址库自动更新」，每天 <b>00:00:00</b> 更新 IP 地址库</li>' +
+          '<li>安全中心 / CorazaWAF：新增实例 <b>大羊推荐</b>，保存并启用</li>' +
+        '</ol>' +
+        ocLanBlock() +
+        '<div class="oc-note">说明：地址库由 Lucky 自行下载；页面展示的公网 IP 均已脱敏，结果中的省级地区与局域网网段为明文，便于核对。配置完成后可选择是否应用到全部 Web 服务规则。</div>';
+      el("ocFoot").innerHTML =
+        (backups.length
+          ? '<button class="btn ghost" id="ocRestore" type="button">恢复备份</button>'
+          : '') +
+        '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+        '<button class="btn" id="ocOk" type="button">确定，开始配置</button>';
+    } else {
+      el("ocTitle").textContent = "一键 STUN 配置";
+      el("ocBody").innerHTML =
+        '<div>点击“确定”后将对 Lucky 依次执行：</div>' +
+        '<ol class="oc-list">' +
+          '<li>备份当前 Lucky 配置（一键脚本执行一次备份一次，仅保留最近 10 份，可下载到本机）</li>' +
+          '<li>SSL/TLS 证书：在「域名/IP 列表」中追加 <b>*.stun.&lt;域名&gt;</b></li>' +
+          '<li>Web 服务主规则：将「监听配置 / 监听类型」改为<b>全选（IPv4+IPv6）</b>，避免 STUN 回源只走 IPv4 时连不上仅监听 IPv6 的 Web 服务</li>' +
+          '<li>STUN 穿透：按「Web服务」读取到的监听端口逐个创建规则（<b>本地端口留空</b>由 Lucky 自动分配，仅填目标端口 127.0.0.1:端口），并在 Lucky 中自动放行对应防火墙端口</li>' +
+          '<li>动态域名：每个任务只新增泛域名 <b>*.STUN.&lt;根域名&gt;</b>（备注 stun、类型 A、内容 {STUN_STUN_IP}）</li>' +
+          '<li>Web 服务：每条启用的子规则在「前端地址」中追加 <b>&lt;子域名&gt;.stun.&lt;根域名&gt;</b>，保留原域名</li>' +
+        '</ol>' +
+        '<div class="oc-note">前置条件：已在 Lucky 创建证书并签名完成；动态域名至少有一条记录。</div>';
+      el("ocFoot").innerHTML =
+        (backups.length
+          ? '<button class="btn ghost" id="ocRestore" type="button">恢复备份</button>'
+          : '') +
+        '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+        '<button class="btn" id="ocOk" type="button">确定，开始配置</button>';
+    }
+    ocBackups = backups;
+    if (ocMode === "whitelist") ocLanBind();
+    el("ocCancel").addEventListener("click", ocClose);
+    el("ocOk").addEventListener("click", ocRun);
+    if (el("ocRestore")) {
+      el("ocRestore").addEventListener("click", function () { ocRestoreView(backups); });
+    }
+  }
+
+  function ocRestoreView(backups) {
+    var seen = {};
+    var list = [];
+    (backups || []).forEach(function (b) {
+      if (!b || !b.name || seen[b.name]) return;
+      seen[b.name] = true;
+      list.push(b);
+    });
+    // 最初的备份（永久保存）排在最后，其余按时间倒序由后端返回顺序保证。
+    list.sort(function (a, b) {
+      var pa = a.kind === "initial" ? 1 : 0;
+      var pb = b.kind === "initial" ? 1 : 0;
+      if (pa !== pb) return pa - pb;
+      return (b.mtime || 0) - (a.mtime || 0);
+    });
+    if (!list.length) {
+      toast("没有可恢复的备份", "err");
+      return;
+    }
+    el("ocTitle").textContent = "恢复备份";
+    var html = ['<div>请选择要恢复的备份（最新在前，「最初的备份」永久保存）：</div><div class="wl-backup-list">'];
+    list.forEach(function (b, i) {
+      var permanent = b.kind === "initial";
+      var title = permanent ? ("最初的备份 " + (b.date || "")) : (b.date || b.name);
+      var sub = permanent ? "首次配置时的备份，永久保存" : ("备份大小 " + fmtSize(b.size));
+      if (!permanent && b.clock) title += " " + b.clock;
+      html.push(
+        '<label class="wl-backup-item">' +
+          '<input type="radio" name="ocBackup" value="' + esc(b.name) + '"' +
+            ' data-permanent="' + (permanent ? "1" : "0") + '"' + (i === 0 ? " checked" : "") + '>' +
+          '<span><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' +
+        '</label>'
+      );
+    });
+    html.push('</div>');
+    html.push('<div class="oc-note">恢复后 Lucky 会自动重启，后台可能短暂无法访问。当前配置会被所选备份覆盖。</div>');
+    el("ocBody").innerHTML = html.join("");
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocBack" type="button">返回</button>' +
+      '<button class="btn" id="ocDoRestore" type="button">确定恢复</button>';
+    el("ocBack").addEventListener("click", function () { ocConfirmView(ocMode, ocBackups); });
+    el("ocDoRestore").addEventListener("click", ocDoRestore);
+  }
+
+  function ocDoRestore() {
+    var picked = document.querySelector('input[name="ocBackup"]:checked');
+    if (!picked) {
+      toast("请选择要恢复的备份", "err");
+      return;
+    }
+    var name = picked.value;
+    var permanent = picked.getAttribute("data-permanent") === "1";
+    if (ocRunning) return;
+    ocRunning = true;
+    el("ocTitle").textContent = "正在恢复备份";
+    el("ocBody").innerHTML = '<div>正在上传备份并恢复 Lucky 配置，完成后 Lucky 会自动重启，请勿关闭页面…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>恢复中…</button>';
+    api("api/backup/restore", { method: "POST", body: { name: name } })
+      .then(function (d) {
+        ocRunning = false;
+        if (!d.ok) return ocRestoreFailed(d.message || "恢复失败", name);
+        ocRestoreDone(d, name, permanent || d.permanent === true);
+      })
+      .catch(function (e) {
+        ocRunning = false;
+        ocRestoreFailed(e.message, name);
+      });
+  }
+
+  function ocRestoreFailed(message, name) {
+    el("ocTitle").textContent = "恢复失败";
+    el("ocBody").innerHTML = '<div class="oc-step"><div class="oc-h fail">! ' + esc(message || "恢复失败") + '</div></div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocBack" type="button">返回选择</button>' +
+      '<button class="btn" id="ocDone2" type="button">关闭</button>';
+    el("ocBack").addEventListener("click", function () {
+      if (ocBackups && ocBackups.length) {
+        ocRestoreView(ocBackups);
+        return;
+      }
+      api("api/backup/info").then(function (d) {
+        ocConfirmView(ocMode, (d && (d.backups || d.whitelist)) || []);
+      }).catch(function () { ocConfirmView(ocMode, []); });
+    });
+    el("ocDone2").addEventListener("click", function () { el("ocMask").classList.remove("open"); });
+  }
+
+  function ocRestoreDone(d, name, permanent) {
+    el("ocTitle").textContent = "恢复完成";
+    var html = [];
+    html.push('<div class="oc-step"><div class="oc-h ok">✓ 已恢复备份</div><ul>' +
+      '<li>' + esc(d.date || name) + '</li>' +
+      (d.confirmed ? '<li>Lucky 已返回恢复成功，正在自动重启。</li>'
+                   : '<li>恢复请求已提交，Lucky 正在自动重启。</li>') +
+      '</ul></div>');
+    if (permanent) {
+      html.push('<div class="oc-note">「最初的备份」为永久保存，不会被删除，也不需要删除。</div>');
+    } else {
+      html.push('<div class="oc-note">是否删除这个备份包？<br>' +
+        '选择「保留备份」：备份继续保留，下次仍可选择该日期恢复。<br>' +
+        '选择「删除备份」：备份包将移入应用回收站，30 天后自动清除。</div>');
+    }
+    el("ocBody").innerHTML = html.join("");
+    el("ocFoot").innerHTML = permanent
+      ? '<button class="btn" id="ocKeep" type="button">完成</button>'
+      : '<button class="btn ghost" id="ocKeep" type="button">保留备份</button>' +
+        '<button class="btn" id="ocRecycle" type="button">删除备份</button>';
+    el("ocKeep").addEventListener("click", function () {
+      el("ocMask").classList.remove("open");
+      refreshBackupInfo();
+      toast(permanent ? "备份已恢复" : "备份已保留", "ok");
+    });
+    if (el("ocRecycle")) {
+      el("ocRecycle").addEventListener("click", function () { ocRecycleBackup(name); });
+    }
+  }
+
+  function ocRecycleBackup(name) {
+    if (ocRunning) return;
+    ocRunning = true;
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>正在移动到回收站…</button>';
+    api("api/backup/recycle", { method: "POST", body: { name: name } })
+      .then(function (d) {
+        ocRunning = false;
+        if (!d.ok) {
+          el("ocFoot").innerHTML = '<button class="btn" id="ocDone3" type="button">关闭</button>';
+          el("ocDone3").addEventListener("click", function () { el("ocMask").classList.remove("open"); });
+          toast(d.message || "移动到回收站失败", "err");
+          return;
+        }
+        el("ocTitle").textContent = "已移入回收站";
+        el("ocBody").innerHTML = '<div class="oc-step"><div class="oc-h ok">✓ 备份已移入回收站</div><ul>' +
+          '<li>' + esc(d.name || name) + '</li>' +
+          '<li>保留 ' + (d.retention_days || 30) + ' 天，到期后自动清除。</li>' +
+          '</ul></div>';
+        el("ocFoot").innerHTML = '<button class="btn" id="ocDone3" type="button">完成</button>';
+        el("ocDone3").addEventListener("click", function () {
+          el("ocMask").classList.remove("open");
+          refreshBackupInfo();
+        });
+      })
+      .catch(function (e) {
+        ocRunning = false;
+        el("ocFoot").innerHTML = '<button class="btn" id="ocDone3" type="button">关闭</button>';
+        el("ocDone3").addEventListener("click", function () { el("ocMask").classList.remove("open"); });
+        toast(e.message, "err");
+      });
+  }
+
+  function ocRun() {
+    if (ocRunning) return;
+    var payload = null;
+    if (ocMode === "whitelist") {
+      var picked = ocLanSelected();
+      if (picked !== null) payload = { lan_networks: picked };
+    }
+    ocRunning = true;
+    el("ocTitle").textContent = "正在配置";
+    el("ocBody").innerHTML = ocMode === "whitelist"
+      ? '<div>正在配置 GeoCN 地址库、白名单、计划任务与 CorazaWAF 实例，请勿关闭页面…</div>'
+      : '<div>正在登录 Lucky 并依次执行备份、证书、主规则监听类型、STUN、动态域名与 Web 子规则配置，请勿关闭页面…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>执行中…</button>';
+    var path = ocMode === "whitelist" ? "api/oneclick-whitelist" : "api/oneclick";
+    api(path, { method: "POST", body: payload || undefined })
+      .then(function (d) { ocRunning = false; ocResultView(d); })
+      .catch(function (e) { ocRunning = false; ocResultView({ ok: false, message: e.message }); });
+  }
+
+  function ocResultView(d, forcedLabel) {
+    var steps = d.steps || [];
+    var label = forcedLabel || (ocMode === "whitelist" ? "一键配置白名单" : "一键 STUN 配置");
+    el("ocTitle").textContent = (d.ok ? "完成" : "未全部完成") + " · " + label;
+    var html = [];
+    if (d.message) {
+      html.push('<div class="oc-step"><div class="oc-h fail">! ' + esc(d.message) + '</div></div>');
+    }
+    steps.forEach(function (s) {
+      var cls = s.ok ? "ok" : "fail";
+      html.push('<div class="oc-step"><div class="oc-h ' + cls + '">' +
+        (s.ok ? "✓ " : "! ") + esc(s.title) + '</div>');
+      var lines = [];
+      if (s.message) lines.push('<li>' + esc(s.message) + '</li>');
+      (s.items || []).forEach(function (it) {
+        lines.push('<li class="' + (it.ok ? "" : "fail") + '">' + esc(it.text) + '</li>');
+      });
+      if (lines.length) html.push('<ul>' + lines.join("") + '</ul>');
+      html.push('</div>');
+    });
+    if (!html.length) html.push('<div>没有可展示的结果。</div>');
+    var bk = d.backup || {};
+    if (bk.name) {
+      var kb = Math.max(1, Math.round((bk.size || 0) / 1024));
+      html.push('<div class="oc-step"><div class="oc-h ok">✓ 配置备份</div><ul>' +
+        '<li>' + esc(bk.name) + '（' + kb + ' KB）' +
+        ' <button class="btn ghost small" id="ocDownload" type="button">下载备份</button></li>' +
+        '</ul></div>');
+    }
+    el("ocBody").innerHTML = html.join("");
+    if (bk.name) {
+      el("ocDownload").addEventListener("click", function () { downloadBackup(bk.name); });
+    }
+    el("ocFoot").innerHTML = ocMode === "whitelist" && d.waf_instance && d.waf_instance.key
+      ? '<button class="btn ghost" id="ocSelf" type="button">我自己配置</button>' +
+        '<button class="btn" id="ocApply" type="button">全局使用安全方案</button>'
+      : '<button class="btn" id="ocDone" type="button">完成</button>';
+    if (el("ocDone")) {
+      el("ocDone").addEventListener("click", function () {
+        el("ocMask").classList.remove("open");
+      });
+    }
+    if (bk.name) refreshBackupInfo();
+    if (el("ocSelf")) {
+      el("ocSelf").addEventListener("click", function () {
+        el("ocMask").classList.remove("open");
+      });
+      el("ocApply").addEventListener("click", ocApplyGlobal);
+    }
+    if (d.ok) toast(label + "完成", "ok");
+    if (ocMode === "stun") {
+      refreshBackupInfo();
+      loadStun();
+    }
+  }
+
+  function ocApplyGlobal() {
+    if (ocRunning) return;
+    ocRunning = true;
+    el("ocTitle").textContent = "正在应用安全方案";
+    el("ocBody").innerHTML =
+      '<div>正在生成「白名单全局设置前备份」，随后将白名单与 CorazaWAF 应用到全部 Web 服务规则，请勿关闭页面…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>执行中…</button>';
+    api("api/oneclick-whitelist-apply", { method: "POST" })
+      .then(function (d) { ocRunning = false; ocResultView(d, "全局使用安全方案"); })
+      .catch(function (e) {
+        ocRunning = false;
+        ocResultView({ ok: false, message: e.message }, "全局使用安全方案");
+      });
+  }
+
+  // ---------------- 一键远程桌面 ----------------
+  var rdpData = null;
+  var rdpPrep = null;
+  var rdpCountTimer = null;
+  var rdpPollTimer = null;
+  var rdpPollEnd = 0;
+  var rdpPollBusy = false;
+  var rdpPollTarget = "";
+  var RDP_POLL_MS = 3000;
+  var RDP_POLL_TOTAL = 60000;
+
+  function rdpClearCount() {
+    if (rdpCountTimer) { clearInterval(rdpCountTimer); rdpCountTimer = null; }
+  }
+
+  function rdpComps() {
+    return (rdpData && rdpData.computers) || [];
+  }
+
+  function rdpCompById(cid) {
+    var list = rdpComps();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].id) === String(cid)) return list[i];
+    }
+    return null;
+  }
+
+  function loadRdpStatus() {
+    return api("api/rdp/status").then(function (d) {
+      rdpData = d || {};
+      renderRdpStatus();
+      return d;
+    }).catch(function (e) {
+      rdpData = { ok: false, computers: [], message: (e && e.message) || "读取远程桌面状态失败" };
+      renderRdpStatus();
+      return rdpData;
+    });
+  }
+
+  function rdpPollStop() {
+    if (rdpPollTimer) { clearInterval(rdpPollTimer); rdpPollTimer = null; }
+    rdpPollEnd = 0;
+    rdpPollTarget = "";
+  }
+
+  function rdpPollLeft() {
+    if (!rdpPollTimer || !rdpPollEnd) return 0;
+    return Math.max(0, Math.ceil((rdpPollEnd - Date.now()) / 1000));
+  }
+
+  // 创建/启用后自动刷新：每 3 秒读取一次，最长 1 分钟，该台电脑域名与端口就绪即停止
+  function rdpPollStart(cid) {
+    rdpPollStop();
+    var target = String(cid || "");
+    if (!target) return;
+    rdpPollTarget = target;
+    rdpPollEnd = Date.now() + RDP_POLL_TOTAL;
+    function tick() {
+      if (rdpPollBusy) return;
+      rdpPollBusy = true;
+      loadRdpStatus().then(function () {
+        rdpPollBusy = false;
+        var c = rdpCompById(target);
+        var ready = !!(c && c.ok && c.running);
+        var giveUp = !!(c && c.ok && (!c.exists || !c.enabled));
+        if (ready || giveUp || Date.now() >= rdpPollEnd) {
+          rdpPollStop();
+          renderRdpStatus();
+          if (ready) loadStun();
+        }
+      }).catch(function () { rdpPollBusy = false; });
+    }
+    tick();
+    rdpPollTimer = setInterval(tick, RDP_POLL_MS);
+  }
+
+  function rdpStateOf(c) {
+    var running = !!(c.ok && c.running);
+    var enabled = !!(c.ok && c.enabled);
+    var exists = !!(c.ok && c.exists);
+    var tag = "状态未知";
+    var cls = "";
+    if (c.ok) {
+      if (!exists) tag = "未配置";
+      else if (running) { tag = "已开启"; cls = " on"; }
+      else if (enabled) tag = "等待穿透";
+      else tag = "已关闭";
+    }
+    return { running: running, enabled: enabled, exists: exists, tag: tag, cls: cls };
+  }
+
+  function rdpItemHtml(c, i) {
+    var st = rdpStateOf(c);
+    var cid = esc(String(c.id || ("c" + i)));
+    var name = esc(c.name || ("电脑" + (i + 1)));
+    var html = '<div class="rdp-sub rdp-item" data-id="' + cid + '">' +
+      '<div class="rdp-row"><span class="rdp-dot' + (st.running ? " on" : "") + '"></span>' +
+      '<span class="rdp-name">' + name + '</span>' +
+      '<span class="rdp-tag' + st.cls + '">' + st.tag + '</span>';
+    if (st.exists) {
+      html += '<button class="btn small' + (st.enabled ? " ghost" : "") + ' rdp-switch" data-act="toggle" type="button">' +
+        (st.enabled ? "关闭" : "启用") + '</button>' +
+        '<button class="btn danger small rdp-del" data-act="delete" type="button">删除</button>';
+    }
+    html += '</div>';
+    if (!c.ok) {
+      html += '<div class="rdp-hint">' + esc(c.message || "状态读取失败") + '</div>';
+    } else if (!st.exists) {
+      html += '<div class="rdp-hint">这台电脑还没有配置穿透，点上方「一键配置」新增一台电脑。</div>';
+    } else if (st.running) {
+      html += '<div class="rdp-addr">远程地址：<code>' + esc(c.address) + '</code>' +
+        '<button class="btn ghost small" data-act="copy" type="button">点击复制</button></div>';
+    } else if (st.enabled) {
+      var left = (rdpPollTarget && String(rdpPollTarget) === String(c.id)) ? rdpPollLeft() : 0;
+      html += '<div class="rdp-hint">' +
+        (left > 0
+          ? ('已开启，正在自动刷新（剩余 ' + left + ' 秒），域名与端口就绪后自动停止。')
+          : '已开启，正在等待 Lucky 获取公网地址与端口；稍后点顶部刷新按钮查看。') +
+        '</div>';
+    } else {
+      html += '<div class="rdp-hint">穿透已关闭，外网无法连接这台电脑。</div>';
+    }
+    return html + '</div>';
+  }
+
+  function renderRdpStatus() {
+    var list = el("rdpList");
+    if (!list) return;
+    var group = el("rdpGroup");
+    var comps = rdpComps();
+    var msg = (rdpData && rdpData.message) || "";
+    if (!comps.length) {
+      list.innerHTML = msg ? ('<div class="rdp-sub"><div class="rdp-hint">' + esc(msg) + '</div></div>') : "";
+      if (group) group.classList.toggle("open", !!msg);
+      return;
+    }
+    var html = "";
+    for (var i = 0; i < comps.length; i++) html += rdpItemHtml(comps[i], i);
+    list.innerHTML = html;
+    if (group) group.classList.add("open");
+  }
+
+  (function () {
+    var list = el("rdpList");
+    if (!list) return;
+    list.addEventListener("click", function (ev) {
+      var node = ev.target;
+      while (node && node !== list && !(node.getAttribute && node.getAttribute("data-act"))) {
+        node = node.parentNode;
+      }
+      if (!node || node === list || !node.getAttribute) return;
+      var act = node.getAttribute("data-act");
+      var item = node.parentNode;
+      while (item && item !== list && !(item.getAttribute && item.getAttribute("data-id"))) {
+        item = item.parentNode;
+      }
+      if (!item || item === list) return;
+      var comp = rdpCompById(item.getAttribute("data-id"));
+      if (!comp) return;
+      if (act === "copy") copyText(comp.address || "");
+      else if (act === "toggle") {
+        if (comp.enabled) rdpConfirmDisable(comp);
+        else rdpConfirmEnable(comp);
+      } else if (act === "delete") {
+        rdpConfirmDelete(comp);
+      }
+    });
+  })();
+
+  function rdpRiskView() {
+    ocMode = "rdp";
+    rdpClearCount();
+    el("ocTitle").textContent = "一键远程桌面 · 安全提示";
+    el("ocBody").innerHTML =
+      '<div class="rdp-warn"><b>开启前请先阅读并确认以下风险：</b><br>' +
+        '1. 远程桌面会直接暴露在公网，请务必给这台 Windows 电脑的账号设置<b>强密码</b>（建议 12 位以上，包含大小写字母、数字与符号）。<br>' +
+        '2. 不要使用 Administrator 等默认账号名配合简单密码，建议为远程登录单独建立账号并限制登录范围。<br>' +
+        '3. 远程使用结束后请立刻回到本脚本点击「关闭」停止穿透，不要长期开启。<br>' +
+        '4. 请自行确认所在网络与安全策略允许开放远程桌面（3389）。' +
+      '</div>' +
+      '<div class="rdp-prereq">还需要你在电脑上自行开启远程桌面：<br>' +
+        '设置 → 系统 → 远程桌面 → <code>开启远程桌面</code>；并确认该电脑已设置登录密码。</div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn" id="rdpNext" type="button" disabled>请阅读 5 秒</button>';
+    el("ocCancel").addEventListener("click", ocClose);
+    var left = 5;
+    var btn = el("rdpNext");
+    btn.textContent = "请阅读 " + left + " 秒";
+    rdpCountTimer = setInterval(function () {
+      left -= 1;
+      if (left > 0) {
+        btn.textContent = "请阅读 " + left + " 秒";
+        return;
+      }
+      rdpClearCount();
+      btn.disabled = false;
+      btn.textContent = "继续";
+    }, 1000);
+    el("rdpNext").addEventListener("click", function () {
+      if (this.disabled) return;
+      rdpClearCount();
+      rdpGoIp();
+    });
+  }
+
+  function rdpErrorView(msg, kind) {
+    ocMode = "rdp";
+    el("ocTitle").textContent = "一键远程桌面";
+    el("ocBody").innerHTML = '<div class="rdp-warn">' + esc(msg || "当前环境不满足配置条件") + '</div>' +
+      (kind === "ddns"
+        ? '<div class="rdp-prereq">请先在 Lucky 的 <code>/ 互联网服务 / 动态域名</code> 新建任务并添加一条 IPv4(A) 记录，再执行本脚本。</div>'
+        : '');
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn" id="rdpRetry" type="button">重新读取</button>';
+    el("ocCancel").addEventListener("click", ocClose);
+    el("rdpRetry").addEventListener("click", function () {
+      rdpPrep = null;
+      rdpGoIp();
+    });
+  }
+
+  function rdpGoIp() {
+    ocMode = "rdp";
+    var prep = rdpPrep;
+    if (!prep) {
+      el("ocTitle").textContent = "一键远程桌面";
+      el("ocBody").innerHTML = '<div>正在读取动态域名信息…</div>';
+      el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>读取中…</button>';
+      api("api/rdp/prepare")
+        .then(function (d) { rdpPrep = d || { ok: false, message: "读取动态域名失败" }; rdpGoIp(); })
+        .catch(function (e) { rdpErrorView(e.message); });
+      return;
+    }
+    if (!prep.ok) { rdpErrorView(prep.message, prep.kind); return; }
+    rdpIpView(prep);
+  }
+
+  function rdpIpView(prep) {
+    ocMode = "rdp";
+    var compName = prep.next_name || "电脑1";
+    var ruleName = prep.next_rule || (compName === "电脑1" ? "远程桌面" : "远程桌面" + String(compName).replace(/[^0-9]/g, ""));
+    el("ocTitle").textContent = "一键远程桌面 · 填写电脑 IP";
+    var base = prep.base || "";
+    el("ocBody").innerHTML =
+      '<div class="rdp-prereq">请确认已在电脑上开启：设置 → 系统 → 远程桌面 → <code>开启远程桌面</code>，并且该电脑已设置登录密码。</div>' +
+      '<div class="rdp-field"><label>电脑在局域网中的 IPv4 地址</label>' +
+        '<input class="input" id="rdpIp" placeholder="例如 192.168.1.100" autocomplete="off" spellcheck="false" value="' +
+        esc(prep.last_ip || "") + '"></div>' +
+      '<div class="rdp-preview">本次将新增 <b>' + esc(compName) + '</b>，创建 STUN 穿透规则「' + esc(ruleName) + '」：目标 <b id="rdpIpEcho">' +
+        esc(prep.last_ip || "电脑 IP") + '</b>:3389，本地端口留空由 Lucky 自动分配。<br>' +
+        (base ? ('并在动态域名任务「' + esc(prep.task_name || "") + '」中新增记录：<b>随机 6 位大小写前缀.pc.' +
+          esc(base) + '</b>（A 记录，内容 {STUN_' + esc(ruleName) + '_IP}）。') : '') +
+      '</div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="rdpBack" type="button">上一步</button>' +
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn" id="rdpRun" type="button">创建穿透与域名</button>';
+    el("rdpIp").addEventListener("input", function () {
+      var echo = el("rdpIpEcho");
+      if (echo) echo.textContent = this.value.trim() || "电脑 IP";
+    });
+    el("rdpBack").addEventListener("click", rdpRiskView);
+    el("ocCancel").addEventListener("click", ocClose);
+    el("rdpRun").addEventListener("click", rdpRun);
+  }
+
+  function rdpRun() {
+    if (ocRunning) return;
+    var ip = (el("rdpIp").value || "").trim();
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
+      toast("请填写正确的 IPv4 地址，例如 192.168.1.100", "err");
+      return;
+    }
+    ocRunning = true;
+    el("ocTitle").textContent = "正在配置";
+    el("ocBody").innerHTML = '<div>正在创建 STUN 穿透规则与动态域名记录，请勿关闭页面…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>执行中…</button>';
+    api("api/rdp/create", { method: "POST", body: { ip: ip } })
+      .then(function (d) { ocRunning = false; rdpResultView(d); })
+      .catch(function (e) { ocRunning = false; rdpResultView({ ok: false, message: e.message }); });
+  }
+
+  function rdpResultView(d) {
+    ocMode = "rdp";
+    ocResultView(d, "一键远程桌面");
+    if (d && d.ok) {
+      loadRdpStatus();
+      if (d.computer && d.computer.id) rdpPollStart(d.computer.id);
+    }
+  }
+
+  function rdpConfirmDisable(comp) {
+    ocMode = "rdp";
+    var ruleName = comp.rule_name || "远程桌面";
+    el("ocTitle").textContent = "关闭远程桌面穿透";
+    el("ocBody").innerHTML =
+      '<div class="rdp-warn">关闭后 Lucky 会停用「' + esc(ruleName) + '」STUN 规则，外网将立即无法连接' +
+        esc(comp.name || "这台电脑") + '。动态域名记录会保留，之后可随时重新启用。</div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn" id="rdpDo" type="button">确认关闭</button>';
+    el("ocCancel").addEventListener("click", ocClose);
+    el("rdpDo").addEventListener("click", function () { rdpToggle(comp, false, true); });
+    ocOpen();
+  }
+
+  function rdpConfirmEnable(comp) {
+    ocMode = "rdp";
+    var dom = comp.domain || "";
+    el("ocTitle").textContent = "启用远程桌面穿透";
+    el("ocBody").innerHTML =
+      '<div>将重新启用「' + esc(comp.rule_name || "远程桌面") + '」STUN 规则。</div>' +
+      '<div class="rdp-prereq">是否沿用上次的泛域名？<br>' +
+        (dom ? ('上次域名：<code>' + esc(dom) + '</code>') : '上次域名：未记录') +
+        '<br>选择「重新生成前缀」会把动态域名里这条记录的前缀改成新的随机 6 位（大小写混合），并在脚本中显示新地址。</div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn ghost" id="rdpNewPrefix" type="button">重新生成前缀</button>' +
+      '<button class="btn" id="rdpReuse" type="button">沿用上次域名</button>';
+    el("ocCancel").addEventListener("click", ocClose);
+    el("rdpReuse").addEventListener("click", function () { rdpToggle(comp, true, true); });
+    el("rdpNewPrefix").addEventListener("click", function () { rdpToggle(comp, true, false); });
+    ocOpen();
+  }
+
+  function rdpToggle(comp, enable, reuse) {
+    if (ocRunning) return;
+    ocRunning = true;
+    el("ocTitle").textContent = enable ? "正在启用" : "正在关闭";
+    el("ocBody").innerHTML = '<div>' + (enable ? "正在启用 STUN 穿透规则" : "正在关闭 STUN 穿透规则") + '，请稍候…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>执行中…</button>';
+    api("api/rdp/toggle", { method: "POST", body: { id: comp.id, enable: enable, reuse: !!reuse } })
+      .then(function (d) {
+        ocRunning = false;
+        if (d && d.computers) { rdpData = { ok: true, computers: d.computers }; renderRdpStatus(); }
+        if (d && d.ok) {
+          ocMode = "rdp";
+          ocResultView({ ok: true, steps: d.steps || [] }, enable ? "启用远程桌面" : "关闭远程桌面");
+          if (enable) { rdpPollStart(comp.id); } else { rdpPollStop(); loadRdpStatus(); }
+        } else {
+          rdpResultView({ ok: false, message: (d && d.message) || "操作失败" });
+        }
+      })
+      .catch(function (e) { ocRunning = false; rdpResultView({ ok: false, message: e.message }); });
+  }
+
+  function rdpConfirmDelete(comp) {
+    ocMode = "rdp";
+    var ruleName = comp.rule_name || "远程桌面";
+    var dom = comp.domain || "";
+    el("ocTitle").textContent = "删除这台电脑";
+    el("ocBody").innerHTML =
+      '<div class="rdp-warn">将同时删除 Lucky 里的 <b>STUN 规则「' + esc(ruleName) + '」</b>与<b>动态域名记录</b>' +
+        (dom ? '（<code>' + esc(dom) + '</code>）' : '') +
+        '，并从列表移除' + esc(comp.name || "这台电脑") + '。<br>删除后外网立即无法通过该地址连接，操作不可撤销，如需恢复要重新执行「一键配置」。</div>';
+    el("ocFoot").innerHTML =
+      '<button class="btn ghost" id="ocCancel" type="button">取消</button>' +
+      '<button class="btn danger" id="rdpDelDo" type="button">确认删除</button>';
+    el("ocCancel").addEventListener("click", ocClose);
+    el("rdpDelDo").addEventListener("click", function () { rdpDelete(comp); });
+    ocOpen();
+  }
+
+  function rdpDelete(comp) {
+    if (ocRunning) return;
+    ocRunning = true;
+    el("ocTitle").textContent = "正在删除";
+    el("ocBody").innerHTML = '<div>正在删除 Lucky 里的 STUN 规则与动态域名记录，请稍候…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>执行中…</button>';
+    rdpPollStop();
+    api("api/rdp/delete", { method: "POST", body: { id: comp.id } })
+      .then(function (d) {
+        ocRunning = false;
+        if (d && d.computers) { rdpData = { ok: true, computers: d.computers }; renderRdpStatus(); }
+        if (d && d.ok) {
+          ocMode = "rdp";
+          ocResultView(d, "删除远程桌面");
+          loadRdpStatus();
+        } else {
+          rdpResultView(d || { ok: false, message: "删除失败" });
+        }
+      })
+      .catch(function (e) { ocRunning = false; rdpResultView({ ok: false, message: e.message }); });
+  }
+
+  el("rdpBtn").addEventListener("click", function () {
+    rdpPrep = null;
+    rdpRiskView();
+    ocOpen();
+    api("api/rdp/prepare")
+      .then(function (d) { rdpPrep = d || { ok: false, message: "读取动态域名失败" }; })
+      .catch(function (e) { rdpPrep = { ok: false, message: e.message }; });
+  });
+
+  el("oneclickBtn").addEventListener("click", function () {
+    ocConfirmView("stun", []);
+    ocOpen();
+    api("api/backup/info").then(function (d) {
+      if (ocMode !== "stun") return;
+      var list = (d && (d.backups || d.whitelist)) || [];
+      if (!list.length) return;
+      ocBackups = list;
+      if (el("ocRestore")) return;
+      var foot = el("ocFoot");
+      if (!foot || !el("ocOk")) return;
+      var btn = document.createElement("button");
+      btn.className = "btn ghost";
+      btn.id = "ocRestore";
+      btn.type = "button";
+      btn.textContent = "恢复备份";
+      btn.addEventListener("click", function () { ocRestoreView(ocBackups); });
+      foot.insertBefore(btn, foot.firstChild);
+    }).catch(function () {});
+  });
+  (function () {
+    var fold = el("scriptFold"), toggle = el("scriptToggle"), panel = el("scriptPanel"), chev = el("scriptChev");
+    if (!fold || !toggle || !panel) return;
+    function setOpen(open) {
+      fold.classList.toggle("open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      panel.hidden = !open;
+      if (chev) chev.textContent = open ? "收起" : "展开";
+    }
+    toggle.addEventListener("click", function () { setOpen(panel.hidden); });
+  })();
+  el("oneclickWlBtn").addEventListener("click", function () {
+    ocMode = "whitelist";
+    ocLanItems = null;
+    ocLanNote = "";
+    el("ocTitle").textContent = "一键配置白名单";
+    el("ocBody").innerHTML = '<div>正在读取可恢复的备份与局域网网段…</div>';
+    el("ocFoot").innerHTML = '<button class="btn" type="button" disabled>读取中…</button>';
+    ocOpen();
+    Promise.all([
+      api("api/backup/info").catch(function () { return null; }),
+      api("api/lan-networks").catch(function (e) { return { ok: false, message: (e && e.message) || "读取失败" }; })
+    ]).then(function (res) {
+      var backups = (res[0] && (res[0].backups || res[0].whitelist)) || [];
+      var lan = res[1] || {};
+      if (lan.ok && lan.networks && lan.networks.length) {
+        ocLanItems = lan.networks;
+        ocLanNote = "";
+      } else {
+        ocLanItems = null;
+        ocLanNote = lan.ok
+          ? "未读取到局域网 IPv4 网段，将按 Lucky 所在主机自动识别写入。"
+          : ("未能读取局域网网段（" + (lan.message || "读取失败") + "），确定后将按 Lucky 所在主机自动识别写入。");
+      }
+      ocConfirmView("whitelist", backups);
+    });
+  });
+  el("ocMask").addEventListener("click", function (e) {
+    if (e.target === el("ocMask")) ocClose();
+  });
+
+  // ---------------- 拖动排序 ----------------
+  var drag = { type: "", el: null };
+
+  function collectOrder(box) {
+    var groups = [];
+    var items = {};
+    Array.prototype.forEach.call(box.querySelectorAll(".site-group"), function (g) {
+      var gk = g.getAttribute("data-key") || "";
+      if (!gk) return;
+      groups.push(gk);
+      items[gk] = Array.prototype.map.call(g.querySelectorAll(".site"), function (c) {
+        return c.getAttribute("data-key") || "";
+      }).filter(Boolean);
+    });
+    return { groups: groups, items: items };
+  }
+
+  function saveOrder(box) {
+    api("api/site-order", { method: "POST", body: { order: collectOrder(box) } })
+      .then(function () { toast("顺序已保存", "ok"); })
+      .catch(function (e) { toast("顺序保存失败：" + e.message, "err"); });
+  }
+
+  function bindSort(box) {
+    Array.prototype.forEach.call(box.querySelectorAll(".site"), function (card) {
+      var h = card.querySelector(".site-drag");
+      if (!h) return;
+      h.addEventListener("mousedown", function () { card.setAttribute("draggable", "true"); });
+      card.addEventListener("dragstart", function (e) {
+        e.stopPropagation();
+        drag.type = "site"; drag.el = card;
+        card.classList.add("dragging");
+        try { e.dataTransfer.setData("text/plain", "site"); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+      });
+      card.addEventListener("dragend", function () {
+        card.classList.remove("dragging");
+        card.removeAttribute("draggable");
+        var moved = drag.el === card;
+        drag.type = ""; drag.el = null;
+        if (moved) saveOrder(box);
+      });
+      card.addEventListener("dragover", function (e) {
+        if (drag.type !== "site" || !drag.el || drag.el === card) return;
+        if (drag.el.parentNode !== card.parentNode) return;
+        e.preventDefault();
+        var r = card.getBoundingClientRect();
+        card.parentNode.insertBefore(drag.el, (e.clientY - r.top) > r.height / 2 ? card.nextSibling : card);
+      });
+    });
+
+    Array.prototype.forEach.call(box.querySelectorAll(".site-group"), function (g) {
+      var h = g.querySelector(".group-drag");
+      if (!h) return;
+      h.addEventListener("mousedown", function () { g.setAttribute("draggable", "true"); });
+      g.addEventListener("dragstart", function (e) {
+        if (drag.type === "site") return;
+        drag.type = "group"; drag.el = g;
+        g.classList.add("dragging");
+        try { e.dataTransfer.setData("text/plain", "group"); e.dataTransfer.effectAllowed = "move"; } catch (_) {}
+      });
+      g.addEventListener("dragend", function () {
+        g.classList.remove("dragging");
+        g.removeAttribute("draggable");
+        var moved = drag.el === g;
+        drag.type = ""; drag.el = null;
+        if (moved) saveOrder(box);
+      });
+      g.addEventListener("dragover", function (e) {
+        if (drag.type !== "group" || !drag.el || drag.el === g) return;
+        e.preventDefault();
+        var r = g.getBoundingClientRect();
+        g.parentNode.insertBefore(drag.el, (e.clientY - r.top) > r.height / 2 ? g.nextSibling : g);
+      });
+    });
+  }
+
+  document.addEventListener("mouseup", function () {
+    if (drag.type) return;
+    Array.prototype.forEach.call(document.querySelectorAll("#siteList [draggable='true']"), function (n) {
+      n.removeAttribute("draggable");
+    });
+  });
+
+  function renderDdnsSrc(d) {
+    var box = el("ddnsSrc");
+    if (!box) return;
+    var info = d.ddns || {};
+    var list = info.domains || [];
+    if (list.length) {
+      var cnt = (d.groups || []).reduce(function (n, g) {
+        return n + (g.items || []).length;
+      }, 0);
+      box.innerHTML = '<div class="ddns-src"><span>IPv4 · 默认线路：</span>' +
+        list.map(function (x) {
+          return '<code>' + esc(state.siteVisible ? x.domain : maskDomain(x.domain)) + '</code>';
+        }).join("") +
+        '<span> → 匹配 ' + cnt + ' 条 Web 服务域名</span></div>';
+    } else if (info.message) {
+      box.innerHTML = '<div class="alert info"><div>' + esc(info.message) + '</div></div>';
+    } else {
+      box.innerHTML = "";
+    }
+  }
+
+  function updateEyeBtn() {
+    var btn = el("eyeBtn");
+    if (!btn) return;
+    btn.title = state.siteVisible ? "隐藏完整域名与端口" : "显示完整域名与端口";
+    var lab = el("eyeLabel");
+    if (lab) lab.textContent = state.siteVisible ? "隐藏" : "显示";
+  }
+
+  function netText(net) {
+    net = String(net || "").toLowerCase();
+    if (net.endsWith("6")) return "IPv6";
+    if (net.endsWith("4")) return "IPv4";
+    return "IPv4&6";
+  }
+
+  function copyText(text) {
+    var done = function () { toast("已复制：" + text, "ok"); };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else {
+      fallback();
+    }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { toast("复制失败，请手动选择", "err"); }
+      ta.remove();
+    }
+  }
+
+  function stopTimer() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  }
+
+  function scheduleTimer() {
+    // 不再定时轮询，也不在切回页面时自动刷新；只在解锁/打开应用与手动刷新时读取。
+    stopTimer();
+    updateAutoHint();
+  }
+
+  // ---------------- 启动 ----------------
+  function boot() {
+    applyAppearance(state.appearance, false);
+    applyWallpaper(state.wallpaperEnabled, true);
+    fetch(API + "api/bootstrap", { headers: state.token ? { "X-Unlock-Token": state.token } : {} })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        state.initialized = d.initialized;
+        if (d.app) document.title = d.app;
+        if (d.version) {
+          el("aboutText").innerHTML = "Lucky STUN 助手 v" + esc(d.version) + "<br>" +
+            "作者：清蒸牛仔裤<br>" +
+            "借助家中的飞牛FNID作为跳板访问STUN动态域名，给在外没IPV6环境的用户多一个快捷访问的途径，读取Lucky的STUN穿透结果并自动组合访问域名，支持访问密码保护与凭据加密存储。";
+        }
+        if (!d.initialized) return showGate("setup");
+        state.hasPassword = d.has_password !== false;
+        syncPwdSection();
+        if (!d.locked) return showMain();
+        showGate("unlock");
+      })
+      .catch(function () { showGate("unlock"); });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

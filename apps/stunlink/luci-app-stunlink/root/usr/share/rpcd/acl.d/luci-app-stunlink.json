@@ -1,0 +1,18 @@
+{
+	"luci-app-stunlink": {
+		"description": "Grant access to Lucky STUN 助手 configuration",
+		"read": {
+			"file": {
+				"/etc/config/stunlink": [ "read" ]
+			},
+			"uci": [ "stunlink" ]
+		},
+		"write": {
+			"file": {
+				"/etc/config/stunlink": [ "write" ],
+				"/etc/init.d/stunlink": [ "exec" ]
+			},
+			"uci": [ "stunlink" ]
+		}
+	}
+}

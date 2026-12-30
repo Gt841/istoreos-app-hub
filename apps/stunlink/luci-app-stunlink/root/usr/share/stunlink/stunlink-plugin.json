@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "stunlink",
+  "name": "Lucky STUN 助手",
+  "icon": "logo.png",
+  "staticRoot": "/usr/share/stunlink/www",
+  "desktop": {
+    "mode": "builtin",
+    "component": "LuciContainer",
+    "props": {
+      "initialPath": "/cgi-bin/luci/admin/services/stunlink",
+      "contentOnly": true,
+      "isolation": "scoped-dom-css",
+      "mountIds": [
+        "root",
+        "app"
+      ],
+      "hideChrome": true,
+      "preloadScripts": [
+        "/luci-static/linkeasefull-embed/embed-prelude.js"
+      ],
+      "preloadStyles": [
+        "/luci-static/linkeasefull-embed/embed.css"
+      ]
+    }
+  },
+  "standalone": {
+    "url": "/cgi-bin/luci/admin/services/stunlink"
+  },
+  "window": {
+    "width": 1080,
+    "height": 760,
+    "singleton": true
+  },
+  "capabilities": [
+    "stunlink",
+    "openwrt",
+    "luci",
+    "network"
+  ],
+  "categories": [
+    "network",
+    "service",
+    "openwrt"
+  ]
+}

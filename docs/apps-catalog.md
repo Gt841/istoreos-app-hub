@@ -34,6 +34,7 @@ Auto-generated from `apps/*/app-meta-*/Makefile` via `make apps-catalog`.
 | homeassistant | Home Assistant | net service | /cgi-bin/luci/admin/services/homeassistant | https://www.home-assistant.io/ | 开源智能家居系统，将本地控制和隐私放在首位。 |
 | htreader | HTReader在线读书 | net | /cgi-bin/luci/admin/services/htreader | https://github.com/hectorqin/reader | HTReader 是一个网页版本在线读书。 |
 | iconhub | IconHub 图标补完计划 | net tool | /cgi-bin/luci/admin/services/iconhub | https://github.com/Rabbit-Spec/IconHub-iStoreOS | 为 OpenWrt 与 iStoreOS 局域网设备提供 5,380+ 自定义图标、设备备注与 DHCP 静态绑定管理 |
+| ikev2-manager | IPsec VPN 管理 | networking service | /cgi-bin/luci/admin/vpn/ipsec | https://github.com/lisiimage/openwrt-ipsec-vpn-manager | 通过 LuCI 配置 IKEv2、L2TP/IPsec 和 Cisco XAuth，管理设备证书、吊销和加密备份。 |
 | immich | immich相册 | ai multimedia | /cgi-bin/luci/admin/services/immich | https://www.immich.app | Immich 是一个自我托管的照片和视频管理解决方案。 |
 | istoredup | iStoreDup | system | /cgi-bin/luci/admin/services/istoredup | https://www.istoreos.com | iStoreOS 容器版。此插件已废弃，iStoreOS 请使用更方便的「ShadoWRT」，保留此插件仅为其他系统体验 iStoreOS 之用 |
 | istoreenhance | KSpeeder(原iStore增强) | nas service | /cgi-bin/luci/admin/services/istoreenhance | https://kspeeder.com/ | KSpeeder 为 Docker 镜像、软件包/文件下载和 GitHub/GitLab 公开仓库克隆提供网络加速。 |
@@ -74,6 +75,7 @@ Auto-generated from `apps/*/app-meta-*/Makefile` via `make apps-catalog`.
 | rtbwmon | 实时流量 | monitor net | /cgi-bin/luci/admin/status/rtbwmon | https://github.com/linkease/openwrt-app-actions/tree/main/applications/luci-app-rtbwmon | 实时查看客户端网速，无后台服务 |
 | runmynas | RunMyNAS自定义固件 | net tool | /cgi-bin/luci/admin/services/runmynas/pages/ | https://github.com/linkease/iStoreNAS | RunMyNAS可以让你根据自己的需要，自定义自己的 iStoreOS 系统。 |
 | shadowrt | ShadoWRT | system tool | /cgi-bin/luci/admin/services/shadowrt | https://www.istoreos.com | ShadoWRT（系统分身）可创建管理 iStoreOS/OpenWRT 的分身，分身可跟随本体升级且保留数据 |
+| stunlink | Lucky STUN 助手 | network service | /cgi-bin/luci/admin/services/stunlink | https://lucky666.cn/ | 基于 Lucky 的 STUN 内网穿透助手，一键配置 STUN 规则与动态域名，支持一键远程桌面、省级白名单、配置备份恢复与外网直达链接。 |
 | sunpanel | SunPanel导航页 | net tool | /cgi-bin/luci/admin/services/sunpanel | https://sun-panel-doc.enianteam.com | 一个易用好看的NAS导航页。 |
 | systools | 系统便利工具 | system tool | /cgi-bin/luci/admin/system/systools/pages | https://github.com/istoreos | 一些便利的工具集，方便修复一些问题，一键开关 IPv6。 |
 | typecho | TypeCho博客 | net | /cgi-bin/luci/admin/services/typecho | https://typecho.org/ | TypeCho 是一个轻量级博客。 |

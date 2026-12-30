@@ -1,0 +1,21 @@
+#!/bin/sh
+# 首次安装后的初始化：确保配置与数据目录存在，并尝试启动服务
+[ -f /etc/config/stunlink ] || touch /etc/config/stunlink
+mkdir -p /etc/stunlink
+chmod 700 /etc/stunlink 2>/dev/null
+
+# 1.4.12 起改为 LuCI 内嵌显示，服务只需监听本机，不再对外暴露端口
+migrate_listen() {
+	cur="$(uci -q get stunlink.main.listen)"
+	if [ -z "$cur" ] || [ "$cur" = "0.0.0.0" ]; then
+		uci -q set stunlink.main.listen='127.0.0.1'
+		uci -q commit stunlink
+	fi
+}
+migrate_listen
+
+/etc/init.d/stunlink enable 2>/dev/null
+/etc/init.d/stunlink restart 2>/dev/null
+
+rm -f /tmp/luci-indexcache* 2>/dev/null
+exit 0

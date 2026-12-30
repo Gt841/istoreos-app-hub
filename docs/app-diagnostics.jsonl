@@ -28,6 +28,7 @@
 {"id":"homeassistant","type":"docker","depends":["docker-deps","luci-app-homeassistant","luci-i18n-homeassistant-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"htreader","type":"docker","depends":["docker-deps","luci-app-htreader","luci-i18n-htreader-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"iconhub","type":"native","depends":["luci-app-iconhub","luci-i18n-iconhub-zh-cn"],"autoconf":false,"istorec":false,"init":true,"config":true,"luci":true}
+{"id":"ikev2-manager","type":"native","depends":["luci-app-ikev2-manager"],"autoconf":false,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"immich","type":"docker","depends":["docker-deps","luci-app-immich","luci-i18n-immich-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"istoredup","type":"docker","depends":["docker-deps","luci-app-istoredup","luci-i18n-istoredup-zh-cn"],"autoconf":true,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"istoreenhance","type":"native","depends":["istoreenhance","luci-app-istoreenhance","luci-i18n-istoreenhance-zh-cn"],"autoconf":true,"istorec":false,"init":false,"config":false,"luci":true}
@@ -68,6 +69,7 @@
 {"id":"rtbwmon","type":"native","depends":["luci-app-rtbwmon","luci-i18n-rtbwmon-zh-cn"],"autoconf":false,"istorec":false,"init":true,"config":false,"luci":true}
 {"id":"runmynas","type":"docker","depends":["docker-deps","luci-app-runmynas","luci-i18n-runmynas-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"shadowrt","type":"docker","depends":["docker-deps","luci-app-shadowrt","luci-i18n-shadowrt-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
+{"id":"stunlink","type":"native","depends":["luci-app-stunlink"],"autoconf":false,"istorec":false,"init":true,"config":true,"luci":true}
 {"id":"sunpanel","type":"native","depends":["luci-app-sunpanel","luci-i18n-sunpanel-zh-cn","sunpanel"],"autoconf":false,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"systools","type":"native","depends":["luci-app-systools","luci-i18n-systools-zh-cn"],"autoconf":false,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"typecho","type":"docker","depends":["docker-deps","luci-app-typecho","luci-i18n-typecho-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
