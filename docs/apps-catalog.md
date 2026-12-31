@@ -36,6 +36,7 @@ Auto-generated from `apps/*/app-meta-*/Makefile` via `make apps-catalog`.
 | iconhub | IconHub 图标补完计划 | net tool | /cgi-bin/luci/admin/services/iconhub | https://github.com/Rabbit-Spec/IconHub-iStoreOS | 为 OpenWrt 与 iStoreOS 局域网设备提供 5,380+ 自定义图标、设备备注与 DHCP 静态绑定管理 |
 | ikev2-manager | IPsec VPN 管理 | networking service | /cgi-bin/luci/admin/vpn/ipsec | https://github.com/lisiimage/openwrt-ipsec-vpn-manager | 通过 LuCI 配置 IKEv2、L2TP/IPsec 和 Cisco XAuth，管理设备证书、吊销和加密备份。 |
 | immich | immich相册 | ai multimedia | /cgi-bin/luci/admin/services/immich | https://www.immich.app | Immich 是一个自我托管的照片和视频管理解决方案。 |
+| ipv6wl | IPv6 白名单 | firewall net | /cgi-bin/luci/admin/ipv6wl | https://github.com/istoreos/istoreos-app-hub/tree/main/apps/ipv6wl | 按设备（IPv6 后缀）管理 IPv6 访问白名单：nftables 放行/拦截、前缀变化自动跟随、Web 管理页与 HTTP API |
 | istoredup | iStoreDup | system | /cgi-bin/luci/admin/services/istoredup | https://www.istoreos.com | iStoreOS 容器版。此插件已废弃，iStoreOS 请使用更方便的「ShadoWRT」，保留此插件仅为其他系统体验 iStoreOS 之用 |
 | istoreenhance | KSpeeder(原iStore增强) | nas service | /cgi-bin/luci/admin/services/istoreenhance | https://kspeeder.com/ | KSpeeder 为 Docker 镜像、软件包/文件下载和 GitHub/GitLab 公开仓库克隆提供网络加速。 |
 | istorepanel | 1Panel | net | /cgi-bin/luci/admin/services/istorepanel | https://1panel.cn/index.html | 1Panel 是新一代的 Linux 服务器运维管理面板 |

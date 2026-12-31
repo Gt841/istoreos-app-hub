@@ -30,6 +30,7 @@
 {"id":"iconhub","type":"native","depends":["luci-app-iconhub","luci-i18n-iconhub-zh-cn"],"autoconf":false,"istorec":false,"init":true,"config":true,"luci":true}
 {"id":"ikev2-manager","type":"native","depends":["luci-app-ikev2-manager"],"autoconf":false,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"immich","type":"docker","depends":["docker-deps","luci-app-immich","luci-i18n-immich-zh-cn"],"autoconf":false,"istorec":true,"init":false,"config":true,"luci":true}
+{"id":"ipv6wl","type":"native","depends":["ipv6wl","luci-app-ipv6wl"],"autoconf":false,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"istoredup","type":"docker","depends":["docker-deps","luci-app-istoredup","luci-i18n-istoredup-zh-cn"],"autoconf":true,"istorec":true,"init":false,"config":true,"luci":true}
 {"id":"istoreenhance","type":"native","depends":["istoreenhance","luci-app-istoreenhance","luci-i18n-istoreenhance-zh-cn"],"autoconf":true,"istorec":false,"init":false,"config":false,"luci":true}
 {"id":"istorepanel","type":"docker","depends":["docker-deps","luci-app-istorepanel","luci-i18n-istorepanel-zh-cn"],"autoconf":true,"istorec":true,"init":false,"config":true,"luci":true}

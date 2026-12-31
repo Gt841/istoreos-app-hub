@@ -519,7 +519,7 @@
     ],
     "website": "https://github.com/lisiimage/openwrt-ipsec-vpn-manager",
     "author": "lisiimage",
-    "release": "6",
+    "release": "7",
     "depends": "+luci-app-ikev2-manager",
     "luci_entry": "/cgi-bin/luci/admin/vpn/ipsec",
     "meta_dir": "apps/ikev2-manager/app-meta-ikev2-manager"
@@ -540,6 +540,23 @@
     "depends": "+luci-app-immich +luci-i18n-immich-zh-cn +docker-deps",
     "luci_entry": "/cgi-bin/luci/admin/services/immich",
     "meta_dir": "apps/immich/app-meta-immich"
+  },
+  {
+    "id": "ipv6wl",
+    "title": "IPv6 白名单",
+    "description": "按设备（IPv6 后缀）管理 IPv6 访问白名单：nftables 放行/拦截、前缀变化自动跟随、Web 管理页与 HTTP API",
+    "description_en": "Per-device IPv6 whitelist manager: nftables allow/deny rules by IPv6 suffix, prefix auto-follow, LuCI page and HTTP API",
+    "tags": [
+      "firewall",
+      "net"
+    ],
+    "website": "https://github.com/istoreos/istoreos-app-hub/tree/main/apps/ipv6wl",
+    "author": "mki-",
+    "version": "1.0.0",
+    "release": "1",
+    "depends": "+ipv6wl +luci-app-ipv6wl",
+    "luci_entry": "/cgi-bin/luci/admin/ipv6wl",
+    "meta_dir": "apps/ipv6wl/app-meta-ipv6wl"
   },
   {
     "id": "istoredup",
@@ -1072,7 +1089,7 @@
     ],
     "website": "https://github.com/Gt841/luci-app-picoclaw-ng",
     "author": "Gt841",
-    "version": "3.0.2",
+    "version": "3.0.4",
     "release": "1",
     "depends": "+luci-app-picoclaw-ng",
     "luci_entry": "/cgi-bin/luci/admin/services/picoclaw",

@@ -30,8 +30,31 @@ LOCK=/var/lock/picoclaw-install.lock
 echo "$VERSION"  | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || exit 0
 echo "$ARCH"     | grep -qE '^[A-Za-z0-9_]+$'            || exit 0
 echo "$EXPECTED" | grep -qE '^[0-9a-fA-F]{64}$'          || exit 0
+UPSTREAM="${UPSTREAM:-official}"
+echo "$UPSTREAM" | grep -qE '^[a-z][a-z0-9_-]*$'         || exit 0
+MIRROR_MODE="${MIRROR_MODE:-auto}"
+MIRROR_PREFIX="${MIRROR_PREFIX:-}"
+case "$MIRROR_MODE" in
+    auto)
+        MIRROR_PREFIXES="https://gh-proxy.com https://ghproxy.net https://ghfast.top"
+        ALLOW_DIRECT=1
+        ;;
+    direct)
+        MIRROR_PREFIXES=""
+        ALLOW_DIRECT=1
+        ;;
+    fixed)
+        case "$MIRROR_PREFIX" in
+            https://gh-proxy.com|https://ghproxy.net|https://ghfast.top) ;;
+            *) exit 0 ;;
+        esac
+        MIRROR_PREFIXES="$MIRROR_PREFIX"
+        ALLOW_DIRECT=1
+        ;;
+    *) exit 0 ;;
+esac
 case "$URL" in
-    https://github.com/sipeed/picoclaw/releases/download/*) ;;
+    https://github.com/sipeed/picoclaw/releases/download/*|https://github.com/afjcjsbx/picoclaw/releases/download/*) ;;
     *) exit 0 ;;
 esac
 
@@ -111,8 +134,8 @@ fail() {
 : > "$LOG"
 STEP=prepare
 write_status running "$STEP" "正在准备安装环境" 2
-log "installer start pid=$$ version=$VERSION arch=$ARCH"
-audit "version=$VERSION arch=$ARCH url=$URL expected=$EXPECTED"
+log "installer start pid=$$ upstream=$UPSTREAM version=$VERSION arch=$ARCH mirror=$MIRROR_MODE prefix=$MIRROR_PREFIX"
+audit "upstream=$UPSTREAM version=$VERSION arch=$ARCH mirror=$MIRROR_MODE url=$URL expected=$EXPECTED"
 
 rm -rf "$WORK"
 mkdir -p "$WORK" || fail "无法创建临时目录 $WORK"
@@ -134,59 +157,90 @@ else
 fi
 [ -n "$DL_TOOL" ] || fail "系统缺少下载工具（curl / wget / uclient-fetch）"
 
-# 尽量取远端大小用于百分比；取不到就显示已下载字节数
-TOTAL_SIZE=""
-if [ "$DL_TOOL" = "curl" ]; then
-    TOTAL_SIZE=$(curl -fsIL --connect-timeout 10 --max-time 30 "$URL" 2>/dev/null | \
-        awk 'BEGIN{IGNORECASE=1} /^content-length:/{gsub("\r","",$2); n=$2} END{if (n ~ /^[0-9]+$/) print n}')
+# 下载线路：自动/指定加速站优先，失败后回退直连；安装器逐条线路重试。
+CANDIDATES=""
+for _base in $MIRROR_PREFIXES; do
+    CANDIDATES="$CANDIDATES ${_base%/}/$URL"
+done
+if [ "$ALLOW_DIRECT" = "1" ]; then
+    CANDIDATES="$CANDIDATES $URL"
 fi
-log "remote size=${TOTAL_SIZE:-unknown}"
+
+TOTAL_TRIES=0
+for _u in $CANDIDATES; do
+    TOTAL_TRIES=$((TOTAL_TRIES + 1))
+done
+[ "$TOTAL_TRIES" -gt 0 ] || fail "没有可用的下载线路"
 
 RC_FILE="$WORK/download.rc"
-rm -f "$RC_FILE"
-(
-    case "$DL_TOOL" in
-        curl)         curl -fL --connect-timeout 15 --max-time 600 -o "$TGZ" "$URL" ;;
-        uclient-fetch) uclient-fetch -O "$TGZ" "$URL" ;;
-        wget)         wget -O "$TGZ" "$URL" ;;
-    esac
-    echo $? > "$RC_FILE"
-) >> "$LOG" 2>&1 &
-DL_PID=$!
+ATTEMPT=0
+DOWNLOAD_OK=0
+FINAL_RC=1
 
-LAST_PCT=-1
-while kill -0 "$DL_PID" 2>/dev/null; do
-    SIZE=$(wc -c < "$TGZ" 2>/dev/null | tr -d ' ')
-    [ -n "$SIZE" ] || SIZE=0
-    if [ -n "$TOTAL_SIZE" ] && [ "$TOTAL_SIZE" -gt 0 ] 2>/dev/null; then
-        PCT=$((SIZE * 85 / TOTAL_SIZE))
-        [ "$PCT" -ge 85 ] && PCT=84
-        MSG="正在下载 PicoClaw v$VERSION（${PCT}%，$(format_bytes "$SIZE") / $(format_bytes "$TOTAL_SIZE")）"
-    else
-        PCT=0
-        MSG="正在下载 PicoClaw v$VERSION（已下载 $(format_bytes "$SIZE")）"
+for TRY_URL in $CANDIDATES; do
+    ATTEMPT=$((ATTEMPT + 1))
+    log "download attempt $ATTEMPT/$TOTAL_TRIES url=$TRY_URL"
+    write_status running "$STEP" "正在下载 PicoClaw v$VERSION（线路 $ATTEMPT/$TOTAL_TRIES）" 2
+
+    # 尽量取远端大小用于百分比；取不到就显示已下载字节数
+    TOTAL_SIZE=""
+    if [ "$DL_TOOL" = "curl" ]; then
+        TOTAL_SIZE=$(curl -fsIL --connect-timeout 4 --max-time 8 "$TRY_URL" 2>/dev/null | \
+            awk 'BEGIN{IGNORECASE=1} /^content-length:/{gsub("\r","",$2); n=$2} END{if (n ~ /^[0-9]+$/) print n}')
     fi
-    if [ "$PCT" != "$LAST_PCT" ]; then
-        write_status running "$STEP" "$MSG" "$PCT"
-        LAST_PCT=$PCT
+    log "remote size=${TOTAL_SIZE:-unknown}"
+
+    rm -f "$TGZ" "$RC_FILE"
+    (
+        case "$DL_TOOL" in
+            curl)         curl -fL --connect-timeout 8 --max-time 600 -o "$TGZ" "$TRY_URL" ;;
+            uclient-fetch) uclient-fetch -O "$TGZ" "$TRY_URL" ;;
+            wget)         wget -O "$TGZ" "$TRY_URL" ;;
+        esac
+        echo $? > "$RC_FILE"
+    ) >> "$LOG" 2>&1 &
+    DL_PID=$!
+
+    LAST_PCT=-1
+    while kill -0 "$DL_PID" 2>/dev/null; do
+        SIZE=$(wc -c < "$TGZ" 2>/dev/null | tr -d ' ')
+        [ -n "$SIZE" ] || SIZE=0
+        if [ -n "$TOTAL_SIZE" ] && [ "$TOTAL_SIZE" -gt 0 ] 2>/dev/null; then
+            PCT=$((SIZE * 85 / TOTAL_SIZE))
+            [ "$PCT" -ge 85 ] && PCT=84
+            MSG="正在下载 PicoClaw v$VERSION（线路 $ATTEMPT/$TOTAL_TRIES，${PCT}%，$(format_bytes "$SIZE") / $(format_bytes "$TOTAL_SIZE")）"
+        else
+            PCT=0
+            MSG="正在下载 PicoClaw v$VERSION（线路 $ATTEMPT/$TOTAL_TRIES，已下载 $(format_bytes "$SIZE")）"
+        fi
+        if [ "$PCT" != "$LAST_PCT" ]; then
+            write_status running "$STEP" "$MSG" "$PCT"
+            LAST_PCT=$PCT
+        fi
+        sleep 1
+    done
+    wait "$DL_PID" 2>/dev/null
+    RC=$(cat "$RC_FILE" 2>/dev/null)
+    [ -n "$RC" ] || RC=1
+    rm -f "$RC_FILE"
+
+    DL_SIZE=$(wc -c < "$TGZ" 2>/dev/null | tr -d ' ')
+    log "download attempt done exit=$RC size=${DL_SIZE:-0}"
+    if [ "$RC" = "0" ] && [ -n "$DL_SIZE" ] && [ "$DL_SIZE" -ge 5000000 ]; then
+        DOWNLOAD_OK=1
+        FINAL_RC=0
+        log "download ok url=$TRY_URL size=$DL_SIZE"
+        break
     fi
-    sleep 1
+    FINAL_RC=$RC
+    [ "$RC" = "0" ] && log "download attempt incomplete size=${DL_SIZE:-0}"
+    rm -f "$TGZ"
 done
-wait "$DL_PID" 2>/dev/null
-RC=$(cat "$RC_FILE" 2>/dev/null)
-[ -n "$RC" ] || RC=1
-rm -f "$RC_FILE"
 
-log "download done exit=$RC"
-if [ "$RC" != "0" ]; then
-    fail "下载失败（退出码 $RC），请检查网络后重试"
+if [ "$DOWNLOAD_OK" != "1" ]; then
+    fail "下载失败（退出码 $FINAL_RC，已尝试 $TOTAL_TRIES 条线路），请检查网络或切换下载线路后重试"
 fi
-
-DL_SIZE=$(wc -c < "$TGZ" 2>/dev/null | tr -d ' ')
-log "download size=$DL_SIZE"
-if [ -z "$DL_SIZE" ] || [ "$DL_SIZE" -lt 5000000 ]; then
-    fail "下载文件不完整（$DL_SIZE 字节），请检查网络后重试"
-fi
+log "download done exit=0 size=$(wc -c < "$TGZ" 2>/dev/null | tr -d ' ')"
 
 # ---------- 5. 校验 SHA256 ----------
 STEP=verify
@@ -231,6 +285,23 @@ log "found core=$CORE_SRC launcher=$LAUNCHER_SRC"
 # ---------- 7. 停止服务、备份、替换 ----------
 STEP=install
 write_status running "$STEP" "正在安装到 /usr/bin" 92
+
+CONFIG_BACKUP="$WORK/config.json.bak"
+SEC_BACKUP="$WORK/security.yml.bak"
+CONFIG_BACKED=0
+SEC_BACKED=0
+if [ -f /root/.picoclaw/config.json ]; then
+    if cp -f /root/.picoclaw/config.json "$CONFIG_BACKUP" 2>/dev/null; then
+        CONFIG_BACKED=1
+    fi
+fi
+if [ -f /root/.picoclaw/.security.yml ]; then
+    if cp -f /root/.picoclaw/.security.yml "$SEC_BACKUP" 2>/dev/null; then
+        SEC_BACKED=1
+    fi
+fi
+log "config backup config=$CONFIG_BACKED security=$SEC_BACKED"
+
 log "stopping service"
 /etc/init.d/picoclaw stop >> "$LOG" 2>&1
 killall picoclaw picoclaw-launcher 2>/dev/null
@@ -249,6 +320,14 @@ rollback() {
         fi
     done
     chmod 755 /usr/bin/picoclaw /usr/bin/picoclaw-launcher 2>/dev/null
+    if [ "$CONFIG_BACKED" = "1" ] && [ -f "$CONFIG_BACKUP" ]; then
+        cp -f "$CONFIG_BACKUP" /root/.picoclaw/config.json 2>/dev/null
+        log "config restored from backup"
+    fi
+    if [ "$SEC_BACKED" = "1" ] && [ -f "$SEC_BACKUP" ]; then
+        cp -f "$SEC_BACKUP" /root/.picoclaw/.security.yml 2>/dev/null
+        log "security config restored from backup"
+    fi
     log "binaries rolled back"
 }
 
@@ -264,7 +343,8 @@ VOUT=$(HOME=/root /usr/bin/picoclaw version 2>&1 | tr -d '\033' | sed 's/\[[0-9;
 if ! printf '%s\n' "$VOUT" | grep -qE "(^|[^0-9.])v?$VERSION([^0-9.]|$)"; then
     log "version self-check failed output=$(printf '%s' "$VOUT" | head -n 1)"
     rollback
-    fail "安装后的版本不是 v$VERSION，已回滚"
+    /etc/init.d/picoclaw start >> "$LOG" 2>&1
+    fail "安装后的版本不是 v$VERSION，已回滚原核心与配置"
 fi
 log "version self-check ok: $VERSION"
 
@@ -282,6 +362,21 @@ else
 fi
 mkdir -p /root/.picoclaw/workspace/skills 2>/dev/null
 
+# ---------- 8.6 配置兼容性自检 ----------
+# 社区版与官方版对未知字段的处理不同：配置无法被新核心加载时回滚核心和配置，
+# 避免切换上游后 gateway 启动失败而无法使用。
+STEP=verify
+write_status running "$STEP" "正在校验配置与当前上游的兼容性" 96
+CFG_OUT=$(HOME=/root /usr/bin/picoclaw --no-color status 2>&1 | tr -d '\033' | sed 's/\[[0-9;]*m//g')
+if printf '%s\n' "$CFG_OUT" | grep -qE 'Failed to load config|Error loading config|contains unknown field'; then
+    CFG_ERR=$(printf '%s\n' "$CFG_OUT" | grep -m1 -E 'Failed to load config|Error loading config|contains unknown field' | cut -c1-240)
+    log "config self-check failed: $CFG_ERR"
+    rollback
+    /etc/init.d/picoclaw start >> "$LOG" 2>&1
+    fail "当前配置无法被 $UPSTREAM v$VERSION 加载（可能含有该上游不支持的字段），已回滚原核心与配置"
+fi
+log "config self-check ok"
+
 # ---------- 9. 启动服务 ----------
 STEP=start
 write_status running "$STEP" "正在启动 PicoClaw 服务" 97
@@ -295,6 +390,6 @@ rm -rf "$WORK"
 rm -f "$ARGS"
 
 STEP=done
-write_status success "$STEP" "安装完成：PicoClaw v$VERSION 已安装并重启服务" 100
-log "install complete version=$VERSION"
+write_status success "$STEP" "安装完成：PicoClaw v$VERSION（$UPSTREAM）已安装并重启服务" 100
+log "install complete upstream=$UPSTREAM version=$VERSION"
 exit 0

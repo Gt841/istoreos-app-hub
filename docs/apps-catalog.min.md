@@ -36,6 +36,7 @@ Format: `id — title — description`
 - iconhub — IconHub 图标补完计划 — 为 OpenWrt 与 iStoreOS 局域网设备提供 5,380+ 自定义图标、设备备注与 DHCP 静态绑定管理
 - ikev2-manager — IPsec VPN 管理 — 通过 LuCI 配置 IKEv2、L2TP/IPsec 和 Cisco XAuth，管理设备证书、吊销和加密备份。
 - immich — immich相册 — Immich 是一个自我托管的照片和视频管理解决方案。
+- ipv6wl — IPv6 白名单 — 按设备（IPv6 后缀）管理 IPv6 访问白名单：nftables 放行/拦截、前缀变化自动跟随、Web 管理页与 HTTP API
 - istoredup — iStoreDup — iStoreOS 容器版。此插件已废弃，iStoreOS 请使用更方便的「ShadoWRT」，保留此插件仅为其他系统体验 iStoreOS 之用
 - istoreenhance — KSpeeder(原iStore增强) — KSpeeder 为 Docker 镜像、软件包/文件下载和 GitHub/GitLab 公开仓库克隆提供网络加速。
 - istorepanel — 1Panel — 1Panel 是新一代的 Linux 服务器运维管理面板
